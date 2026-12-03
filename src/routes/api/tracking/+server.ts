@@ -26,6 +26,7 @@ const timeZone = z
 const command = z.discriminatedUnion('action', [
 	z.strictObject({ action: z.literal('create'), habit: newHabit, timeZone }),
 	z.strictObject({ action: z.literal('set-target'), habitId: z.uuid(), target, timeZone }),
+	z.strictObject({ action: z.literal('next-target'), habitId: z.uuid(), target, timeZone }),
 	z.strictObject({
 		action: z.literal('record'),
 		requestId: z.uuid(),
@@ -50,6 +51,24 @@ export const POST: RequestHandler = async (event) => {
 		}
 		const today = localDate(input.timeZone);
 		event.cookies.set('habit-time-zone', input.timeZone, { path: '/', maxAge: 31536000 });
+		if (input.action === 'next-target') {
+			const target = new HabitTarget(input.target.occurrences, input.target.frequency);
+			const result = await getDB().query(
+				`WITH active AS (
+					SELECT habit_id,frequency,occurrences FROM habit_targets
+					WHERE user_id=$1 AND habit_id=$2 AND effective_on<=$3::date
+					ORDER BY effective_on DESC LIMIT 1
+				)
+				INSERT INTO habit_targets(user_id,habit_id,effective_on,frequency,occurrences)
+				SELECT $1,habit_id,(date_trunc(frequency,$3::date) +
+					CASE WHEN frequency='week' THEN interval '7 days' ELSE interval '1 month' END)::date,
+					frequency,$5 FROM active WHERE frequency=$4
+				ON CONFLICT (habit_id,effective_on) DO UPDATE SET occurrences=excluded.occurrences`,
+				[user.id, input.habitId, today, target.frequency, target.occurrences]
+			);
+			if (!result.rowCount) error(409, 'Set a current target before changing the next one.');
+			return json({ success: true });
+		}
 		if (input.action === 'set-target') {
 			const target = new HabitTarget(input.target.occurrences, input.target.frequency);
 			const result = await getDB().query(
@@ -74,7 +93,7 @@ export const POST: RequestHandler = async (event) => {
 		}
 		if (input.date > today) error(422, 'Choose today or an earlier date.');
 		if (input.reminder && (input.date !== today || !('id' in input.habit)))
-			error(422,'Choose a reminder for today.');
+			error(422, 'Choose a reminder for today.');
 		const habit =
 			'id' in input.habit
 				? input.habit

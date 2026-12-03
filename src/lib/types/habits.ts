@@ -6,6 +6,7 @@ export type Habit = {
 	system_id: string | null;
 	activity_count?: number;
 	last_activity?: string | null;
+	aliases?: string[];
 };
 export type Activity = {
 	id: string;

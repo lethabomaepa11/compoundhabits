@@ -14,6 +14,12 @@ The next version centers on one daily action. Write what you did or tap Done on 
 
 The rebuild will stay in one SvelteKit application. Its first slice extracts the existing transactional save behind a use-case class and owner-scoped repository interfaces. Domain objects will own target and progress rules, Postgres adapters will own SQL, and routes will handle authentication, input validation and HTTP responses. Each subsequent slice adds a usable feature and its tests.
 
+### Staging the rebuild
+
+Run `pnpm db:migrate` on the staging database before routing signed-in traffic to the new code. Migrations 006–012 retain reviewed activity links and add manual completions, targets, earned access, reflections and reminders. Type checking and server tests run with `pnpm check` and `pnpm test:server`. The embedded Postgres regression test exercises migration of an older entry, replay, ownership, target counts and undo.
+
+For device reminders, set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` and `CRON_SECRET` in the deployment. Generate a VAPID keypair with `pnpm exec web-push generate-vapid-keys` and use a contact URL or mail address for the subject. Configure a scheduled job to call `GET /api/dispatch-reminders` with the header `Authorization: Bearer <CRON_SECRET>`. Choose a cadence that fits the deployment's scheduler and the promised delivery window. Verify opt-in, delivery and notification clicks on a supported staging device before advertising device reminders.
+
 ## Stack and approach
 
 - Svelte 5.57, SvelteKit 3.1, Vite 8.3, and Tailwind CSS 4.3 for the application.

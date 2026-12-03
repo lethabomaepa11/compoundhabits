@@ -49,7 +49,12 @@ export class PostgresTracking implements TrackingRepository {
 
 	record(command: ManualCompletion) {
 		return this.transaction(async (db) => {
-			const fingerprint = JSON.stringify([command.date, command.note, command.habit, !!command.reminder]);
+			const fingerprint = JSON.stringify([
+				command.date,
+				command.note,
+				command.habit,
+				!!command.reminder
+			]);
 			await db.query(
 				'INSERT INTO manual_activity_receipts(user_id,request_id,fingerprint) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING',
 				[this.ownerId, command.requestId, fingerprint]
@@ -73,9 +78,10 @@ export class PostgresTracking implements TrackingRepository {
 					WHERE user_id=$1 AND habit_id=$2 AND extract(isodow FROM $3::date)=ANY(weekdays)
 					ON CONFLICT(habit_id,user_id,scheduled_on) DO UPDATE SET closed_at=excluded.closed_at
 					WHERE reminder_occurrences.closed_at IS NULL`,
-					[this.ownerId,habitId,command.date]
+					[this.ownerId, habitId, command.date]
 				);
-				if (!closed.rowCount) throw new TrackingError(409,'This reminder is already closed or unavailable.');
+				if (!closed.rowCount)
+					throw new TrackingError(409, 'This reminder is already closed or unavailable.');
 			}
 			const saved = await db.query<{ id: string }>(
 				`INSERT INTO activities(user_id,habit_id,text,occurred_on,source)
@@ -85,6 +91,12 @@ export class PostgresTracking implements TrackingRepository {
 			);
 			if (!saved.rows[0]) throw new TrackingError(404, 'Habit not found.');
 			const id = saved.rows[0].id;
+			if (command.reminder) {
+				await db.query(
+					'UPDATE reminder_occurrences SET activity_id=$4 WHERE user_id=$1 AND habit_id=$2 AND scheduled_on=$3',
+					[this.ownerId, habitId, command.date, id]
+				);
+			}
 			await db.query(
 				'UPDATE manual_activity_receipts SET activity_id=$3 WHERE user_id=$1 AND request_id=$2',
 				[this.ownerId, command.requestId, id]

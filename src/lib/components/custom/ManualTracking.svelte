@@ -8,7 +8,7 @@
 		ai = false,
 		reminders = []
 	}: {
-		habits: { id: string; name: string }[];
+		habits: { id: string; name: string; aliases?: string[] }[];
 		fixedHabit?: string;
 		ai?: boolean;
 		reminders?: { habit_id: string; scheduled_on: string; due: boolean }[];
@@ -18,9 +18,27 @@
 			occurrences: number;
 			completed: number;
 			streak: number;
+			points: number;
 		}[];
 	} = $props();
 	let selection = $state('');
+	let search = $state('');
+	const matching = $derived(
+		habits.filter((item) =>
+			[item.name, ...(item.aliases ?? [])].some((value) =>
+				value.toLowerCase().includes(search.trim().toLowerCase())
+			)
+		)
+	);
+	function matchHabit(value: string) {
+		search = value;
+		const key = value.trim().toLowerCase();
+		const exact = habits.filter((item) =>
+			[item.name, ...(item.aliases ?? [])].some((name) => name.toLowerCase() === key)
+		);
+		selection = exact.length === 1 ? exact[0].id : '';
+		if (key && exact.length === 0) name = value;
+	}
 	const habitId = $derived(fixedHabit || selection);
 	let name = $state('');
 	let note = $state('');
@@ -33,6 +51,37 @@
 	let requestId = $state('');
 	let completionKey = $state('');
 	let smallerAction = $state('');
+	const currentTarget = $derived(targets.find((target) => target.habit_id === fixedHabit));
+	let nextTarget = $derived(
+		(currentTarget?.occurrences ?? 1) +
+			Math.max(1, Math.round((currentTarget?.occurrences ?? 1) * 0.2))
+	);
+	let targetMessage = $state('');
+
+	async function saveNextTarget() {
+		if (!currentTarget || busy) return;
+		busy = true;
+		targetMessage = '';
+		try {
+			const response = await fetch('/api/tracking', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({
+					action: 'next-target',
+					habitId: fixedHabit,
+					timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+					target: { occurrences: nextTarget, frequency: currentTarget.frequency }
+				})
+			});
+			const result = await response.json();
+			if (!response.ok) throw new Error(result.message ?? 'Could not update the target.');
+			targetMessage = 'New target saved for next ' + currentTarget.frequency + '.';
+		} catch (cause) {
+			targetMessage = cause instanceof Error ? cause.message : 'Could not update the target.';
+		} finally {
+			busy = false;
+		}
+	}
 
 	async function coach() {
 		if (busy) return;
@@ -73,7 +122,11 @@
 		}
 	}
 
-	async function send(action: 'create' | 'record' | 'undo' | 'set-target', quickId?: string, reminderDate?: string) {
+	async function send(
+		action: 'create' | 'record' | 'undo' | 'set-target',
+		quickId?: string,
+		reminderDate?: string
+	) {
 		if (busy) return;
 		busy = true;
 		error = '';
@@ -83,7 +136,12 @@
 			action === 'create' || !(quickId || habitId)
 				? { name, target: { occurrences, frequency } }
 				: { id: quickId || habitId };
-		const draft = { date: reminderDate || (quickId ? today : date || today), habit, note: quickId ? '' : note, reminder: !!reminderDate };
+		const draft = {
+			date: reminderDate || (quickId ? today : date || today),
+			habit,
+			note: quickId ? '' : note,
+			reminder: !!reminderDate
+		};
 		const key = JSON.stringify(draft);
 		if (key !== completionKey || !requestId) {
 			completionKey = key;
@@ -124,7 +182,10 @@
 	<h2 class="serif">Log a completion</h2>
 	{#each habits.filter((habit) => !fixedHabit || habit.id === fixedHabit) as habit (habit.id)}
 		{@const target = targets.find((item) => item.habit_id === habit.id)}
-		{@const due = reminders.find((item) => item.habit_id === habit.id && item.due && (!target || target.completed < target.occurrences))}
+		{@const due = reminders.find(
+			(item) =>
+				item.habit_id === habit.id && item.due && (!target || target.completed < target.occurrences)
+		)}
 		<div class="system-row">
 			<span
 				>{habit.name}{#if target}
@@ -138,8 +199,16 @@
 				onclick={() => send('record', habit.id, due?.scheduled_on)}>Done</button
 			>
 			{#if due}
-				<button class="btn secondary small" disabled={busy} onclick={() => updateReminder('snooze', habit.id, due.scheduled_on)}>Snooze</button>
-				<button class="btn secondary small" disabled={busy} onclick={() => updateReminder('skip', habit.id, due.scheduled_on)}>Skip</button>
+				<button
+					class="btn secondary small"
+					disabled={busy}
+					onclick={() => updateReminder('snooze', habit.id, due.scheduled_on)}>Snooze</button
+				>
+				<button
+					class="btn secondary small"
+					disabled={busy}
+					onclick={() => updateReminder('skip', habit.id, due.scheduled_on)}>Skip</button
+				>
 			{/if}
 		</div>
 	{/each}
@@ -159,17 +228,39 @@
 			onclick={() => send('set-target')}>Set target</button
 		>
 	{/if}
+	{#if currentTarget}
+		<p>{currentTarget.points} reward points</p>
+		<details>
+			<summary>Adjust next {currentTarget.frequency}'s target</summary>
+			<label class="form-field"
+				>Occurrences <input type="number" min="1" bind:value={nextTarget} /></label
+			>
+			<button class="btn secondary small" disabled={busy || !nextTarget} onclick={saveNextTarget}
+				>Save next target</button
+			>
+			<p role="status">{targetMessage}</p>
+		</details>
+	{/if}
 	<form
 		onsubmit={(event) => {
 			event.preventDefault();
 			void send('record');
 		}}
 	>
-		{#if !fixedHabit}<label class="form-field"
+		{#if !fixedHabit}
+			<label class="form-field"
+				>Find a habit
+				<input
+					value={search}
+					oninput={(event) => matchHabit(event.currentTarget.value)}
+					maxlength="120"
+				/>
+			</label>
+			<label class="form-field"
 				>Habit
 				<select bind:value={selection}>
 					<option value="">New habit</option>
-					{#each habits as habit (habit.id)}
+					{#each matching as habit (habit.id)}
 						<option value={habit.id}>{habit.name}</option>
 					{/each}
 				</select>

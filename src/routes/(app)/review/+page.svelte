@@ -28,7 +28,7 @@
 			{:else}
 				<p>No entries recorded.</p>
 			{/if}
-			<form method="POST">
+			<form method="POST" action={'?/save&period=' + data.frequency}>
 				<input type="hidden" name="frequency" value={data.frequency} />
 				<input type="hidden" name="period" value={data.period.start} />
 				<label class="form-field"
@@ -39,6 +39,20 @@
 				<button class="btn small">Save reflection</button>
 				{#if form?.message}<p role="status">{form.message}</p>{/if}
 			</form>
+			{#if data.saved?.coaching}
+				<h3>Coaching recap</h3>
+				<p>{data.saved.coaching.pattern}</p>
+				<label class="form-field"
+					>Experiment for next time
+					<textarea rows="2" value={data.saved.coaching.experiment}></textarea>
+				</label>
+			{:else if data.saved?.benefit === 'coaching'}
+				<form method="POST" action={'?/coach&period=' + data.frequency}>
+					<input type="hidden" name="frequency" value={data.frequency} />
+					<input type="hidden" name="period" value={data.period.start} />
+					<button class="btn secondary small">Generate coaching recap</button>
+				</form>
+			{/if}
 		</section>
 	{/key}
 	{#if data.history.length}

@@ -27,7 +27,10 @@
 	</div>
 	<div class="dashboard-grid">
 		<div class="main-column">
-			<ReminderSettings habitId={data.habit.id} reminder={data.reminders.find((reminder) => reminder.habit_id === data.habit.id)} />
+			<ReminderSettings
+				habitId={data.habit.id}
+				reminder={data.reminders.find((reminder) => reminder.habit_id === data.habit.id)}
+			/>
 			<ManualTracking habits={data.habits} fixedHabit={data.habit.id} targets={data.targets} />
 			<HabitInputText userId={data.profile?.id || ''} />
 			<section>

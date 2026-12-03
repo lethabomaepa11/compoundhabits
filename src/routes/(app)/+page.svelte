@@ -14,6 +14,7 @@
 	} from '@lucide/svelte';
 	import HabitInputText from '#lib/components/custom/HabitInputText.svelte';
 	import ManualTracking from '#lib/components/custom/ManualTracking.svelte';
+	import SystemSuggestion from '#lib/components/custom/SystemSuggestion.svelte';
 	import GrowthArt from '#lib/components/custom/GrowthArt.svelte';
 	import { dateKey, daySeries, habitTone, readableDate } from '#lib/progress.js';
 	let { data } = $props();
@@ -114,7 +115,12 @@
 		</div>
 		<div class="dashboard-grid">
 			<div class="main-column">
-				<ManualTracking habits={data.habits} targets={data.targets} ai={data.ai?.active} reminders={data.reminders} />
+				<ManualTracking
+					habits={data.habits}
+					targets={data.targets}
+					ai={data.ai?.active}
+					reminders={data.reminders}
+				/>
 				{#if data.ai?.active}
 					<p class="muted">
 						AI access until {new Intl.DateTimeFormat('en-ZA', {
@@ -267,6 +273,9 @@
 					<GrowthArt />
 				</section>
 				<section class="panel" id="systems">
+					{#if data.ai?.active && data.habits.length > 1}<SystemSuggestion
+							systems={data.systems}
+						/>{/if}
 					<div class="panel-header">
 						<h2 class="panel-title">The bigger picture</h2>
 						<Layers size={15} class="muted" />
