@@ -8,6 +8,9 @@ describe('/+page.svelte', () => {
 		render(Page, {
 			data: {
 				profile: null,
+				ai: null,
+				targets: [],
+				reminders: [],
 				isLoggedIn: false,
 				habits: [],
 				systems: [],

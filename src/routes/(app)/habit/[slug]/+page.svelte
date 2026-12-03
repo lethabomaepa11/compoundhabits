@@ -2,6 +2,8 @@
 	import { resolve } from '$app/paths';
 	import { ArrowLeft, Check, Sprout, ArrowUpRight } from '@lucide/svelte';
 	import HabitInputText from '#lib/components/custom/HabitInputText.svelte';
+	import ManualTracking from '#lib/components/custom/ManualTracking.svelte';
+	import ReminderSettings from '#lib/components/custom/ReminderSettings.svelte';
 	import GrowthArt from '#lib/components/custom/GrowthArt.svelte';
 	import { habitTone, readableDate } from '#lib/progress.js';
 	let { data } = $props();
@@ -25,6 +27,8 @@
 	</div>
 	<div class="dashboard-grid">
 		<div class="main-column">
+			<ReminderSettings habitId={data.habit.id} reminder={data.reminders.find((reminder) => reminder.habit_id === data.habit.id)} />
+			<ManualTracking habits={data.habits} fixedHabit={data.habit.id} targets={data.targets} />
 			<HabitInputText userId={data.profile?.id || ''} />
 			<section>
 				<div class="section-heading">
