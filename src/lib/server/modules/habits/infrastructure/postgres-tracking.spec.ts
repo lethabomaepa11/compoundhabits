@@ -10,7 +10,7 @@ import { dispatchPushReminders } from './push-reminder-dispatcher.js';
 const dependencies = vi.hoisted(() => ({ pool: null as Pool | null, send: vi.fn() }));
 vi.mock('#lib/server/db.js', () => ({ getDB: () => dependencies.pool }));
 vi.mock('#lib/server/env.js', () => ({ env: {} }));
-vi.mock('web-push', () => ({ default: { sendNotification: dependencies.send } }));
+vi.mock('web-push', () => ({ sendNotification: dependencies.send }));
 
 function migration(name: string) {
 	return readFileSync(new URL('../../../../../../db/' + name, import.meta.url), 'utf8');

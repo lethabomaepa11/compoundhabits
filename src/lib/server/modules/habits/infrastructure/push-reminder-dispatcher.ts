@@ -1,4 +1,4 @@
-import webpush from 'web-push';
+import { sendNotification } from 'web-push';
 import { env } from '#lib/server/env.js';
 import { getDB } from '#lib/server/db.js';
 
@@ -55,7 +55,7 @@ export async function dispatchPushReminders() {
 	await Promise.all(
 		due.rows.map(async (row) => {
 			try {
-				await webpush.sendNotification(
+				await sendNotification(
 					{ endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } },
 					JSON.stringify({ tag: row.habit_id + ':' + row.scheduled_on }),
 					{ vapidDetails: useKeys, timeout: 8000, TTL: 300 }
