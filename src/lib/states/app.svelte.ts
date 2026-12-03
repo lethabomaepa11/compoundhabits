@@ -1,13 +1,11 @@
 export class appState {
+	entries = $state([]);
 
-    entries = $state([]);
-
-    addEntry = () => {
-        this.entries.push()
-    }
+	addEntry = () => {
+		this.entries.push();
+	};
 }
 
 export type Entry = {
-    text: string,
-    
-}
+	text: string;
+};

@@ -1,0 +1,38 @@
+export type HabitSystem = { id: string; name: string; description: string; category: string };
+export type Habit = {
+	id: string;
+	name: string;
+	description: string;
+	system_id: string | null;
+	activity_count?: number;
+	last_activity?: string | null;
+};
+export type Activity = {
+	id: string;
+	text: string;
+	habit_id: string;
+	habit_name: string;
+	occurred_on: string;
+	quantity: string | null;
+	unit: string | null;
+};
+export type Proposal = {
+	type: 'system' | 'habit' | 'activity' | 'clarify';
+	name: string | null;
+	description: string | null;
+	category: string | null;
+	systemId: string | null;
+	habitId: string | null;
+	confidence: number;
+	message: string;
+	occurredOn: string | null;
+	quantity: number | null;
+	unit: string | null;
+};
+export type Preview = {
+	text: string;
+	entryId: string;
+	proposal: Proposal;
+	habits: Habit[];
+	systems: HabitSystem[];
+};

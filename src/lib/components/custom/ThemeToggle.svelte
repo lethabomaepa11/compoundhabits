@@ -1,14 +1,11 @@
-<script>
-	import { mode, toggleMode } from "mode-watcher";
-	import Button from "../ui/button/button.svelte";
-    import {Moon, Sun} from "@lucide/svelte";
+<script lang="ts">
+	import { mode, toggleMode } from 'mode-watcher';
+	import { Moon, Sun } from '@lucide/svelte';
 </script>
 
-<Button onclick={toggleMode} variant="outline">
-    {#if mode.current === "light"}
-        <Moon/>
-    {:else}
-        <Sun/>
-    {/if}
-    <span class="sr-only">Toggle Theme</span>
-</Button>
+<button
+	class="icon-btn"
+	onclick={toggleMode}
+	aria-label={mode.current === 'dark' ? 'Use light appearance' : 'Use dark appearance'}
+	>{#if mode.current === 'dark'}<Sun size={15} />{:else}<Moon size={15} />{/if}</button
+>

@@ -1,3 +1,1 @@
-<div class="bg-background w-full">
-
-</div>
+<div class="w-full bg-background"></div>

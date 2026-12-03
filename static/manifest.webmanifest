@@ -1,0 +1,20 @@
+{
+  "id": "/",
+  "name": "CompoundHabits — Small actions, lasting change",
+  "short_name": "CompoundHabits",
+  "description": "A quiet space for your intentions, everyday habits, and little wins.",
+  "lang": "en",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "background_color": "#f7f7f2",
+  "theme_color": "#203e30",
+  "categories": ["lifestyle", "productivity"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [{ "name": "A new entry", "short_name": "New entry", "url": "/capture", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }]
+}
