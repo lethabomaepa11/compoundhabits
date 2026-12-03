@@ -63,6 +63,25 @@ export const load: PageServerLoad = async ({ locals, cookies, url }) => {
 };
 
 export const actions: Actions = {
+	experiment: async ({ locals, request }) => {
+		if (!locals.user) redirect(303, '/login');
+		const input = z
+			.object({
+				frequency: frequencySchema,
+				period: z.iso.date(),
+				experiment: coachingSchema.shape.experiment
+			})
+			.safeParse(Object.fromEntries(await request.formData()));
+		if (!input.success) return fail(400, { message: 'Enter a short experiment.' });
+		const { frequency, period, experiment } = input.data;
+		const result = await getDB().query(
+			`UPDATE reflections SET coaching=jsonb_set(coaching,'{experiment}',to_jsonb($4::text))
+			 WHERE user_id=$1 AND frequency=$2 AND period_start=$3 AND coaching IS NOT NULL`,
+			[locals.user.id, frequency, period, experiment]
+		);
+		if (!result.rowCount) return fail(404, { message: 'Coaching recap not found.' });
+		return { message: 'Experiment saved.' };
+	},
 	coach: async ({ locals, request, cookies }) => {
 		if (!locals.user) redirect(303, '/login');
 		const owner = locals.user.id;
