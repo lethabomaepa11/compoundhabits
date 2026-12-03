@@ -1,5 +1,4 @@
 //
-export default(): boolean => {
-    return window.innerWidth < 1050;
-} 
-
+export default (): boolean => {
+	return window.innerWidth < 1050;
+};

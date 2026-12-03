@@ -1,45 +1,27 @@
 <script lang="ts">
 	import { page } from '$app/state';
-
+	import { asset } from '$app/paths';
 	let {
 		title,
-		description,
-		img = 'https://colearnspace.netlify.app/site/branding/ColearnSpace-icon2.png',
-		langs = ['en-ZA', 'en-US']
-	} = $props();
-
-	const iso15924to31661 = (lang: string) => {
-		if (lang === 'zh_hans') return 'zh-cn';
-		if (lang === 'zh_hant') return 'zh-tw';
-		return lang;
-	};
-
-	title += ' - CompoundHabits';
-	description = description || 'Build better habits with CompoundHabits.';
+		description = 'A quiet space for small actions and lasting change.',
+		img
+	}: { title: string; description?: string; img?: string } = $props();
+	const pageTitle = $derived(`${title} · CompoundHabits`);
+	const imageUrl = $derived(img || new URL(asset('icons/icon-512.png'), page.url.href).href);
 </script>
 
-<svelte:head>
-	<title>{title}</title>
-	<meta name="descriptionription" content={description} />
-
-	<meta name="twitter:card" content="summary_large_image" />
-	<meta name="twitter:title" content={title} />
-	<meta name="twitter:descriptionription" content={description} />
-	<meta name="twitter:image" content={img} />
-	<meta name="twitter:image:alt" content={title} />
-
-	<meta property="og:title" content={title} />
-	<meta property="og:descriptionription" content={description} />
-	<meta property="og:image" content={img} />
-
-	<link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml" />
-	<link rel="canonical" href={page.url.pathname} />
-
-	{#each langs as lang}
-		<link
-			rel="alternate"
-			hreflang={iso15924to31661(lang)}
-			href={`https://chabits.titanisys.co.za/${page.url.pathname}?lang=${lang}`}
-		/>
-	{/each}
-</svelte:head>
+<svelte:head
+	><title>{pageTitle}</title><meta name="description" content={description} /><meta
+		property="og:title"
+		content={pageTitle}
+	/><meta property="og:description" content={description} /><meta
+		property="og:image"
+		content={imageUrl}
+	/><meta name="twitter:card" content="summary" /><meta
+		name="twitter:title"
+		content={pageTitle}
+	/><meta name="twitter:description" content={description} /><link
+		rel="canonical"
+		href={page.url.origin + page.url.pathname}
+	/></svelte:head
+>
