@@ -3,7 +3,8 @@
 	import { Sprout, ArrowLeft, ArrowUpRight, Plus } from '@lucide/svelte';
 	import { habitTone } from '#lib/progress.js';
 	import { createMembershipState } from '#lib/states/system-membership.state.svelte.js';
-	let { data } = $props();
+	import DetailsForm from '#lib/components/custom/DetailsForm.svelte';
+	let { data, form } = $props();
 	const state = createMembershipState(() => ({ data }));
 </script>
 
@@ -18,6 +19,7 @@
 		</div>
 		<a class="btn" href={resolve('/(app)/capture')}><Plus size={15} />New intention</a>
 	</div>
+	<DetailsForm label="Edit system" name={data.system.name} description={data.system.description} feedback={form} />
 	<div class="section-heading">
 		<h2>Habits in this system <span>{state.habits.length}</span></h2>
 	</div>

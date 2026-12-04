@@ -15,3 +15,6 @@ export const load: PageServerLoad = async ({ locals, params, depends }) => {
 	if (!system.rows[0]) error(404, 'System not found.');
 	return { system: system.rows[0] };
 };
+
+import { saveDetails } from '#lib/server/modules/habits/application/edit-details.js';
+export const actions = { details: saveDetails('editSystem') };

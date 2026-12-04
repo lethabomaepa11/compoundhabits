@@ -7,7 +7,8 @@
 	import GrowthArt from '#lib/components/custom/GrowthArt.svelte';
 	import { habitTone, readableDate } from '#lib/progress.js';
 	import { createHabitDetailState } from '#lib/states/habit-detail.state.svelte.js';
-	let { data } = $props();
+	import DetailsForm from '#lib/components/custom/DetailsForm.svelte';
+	let { data, form } = $props();
 	const state = createHabitDetailState(() => ({ data }));
 </script>
 
@@ -26,6 +27,7 @@
 			</p>
 		</div>
 	</div>
+	<DetailsForm label="Edit habit" name={data.habit.name} description={data.habit.description} feedback={form} />
 	<div class="dashboard-grid">
 		<div class="main-column">
 			<ReminderSettings
