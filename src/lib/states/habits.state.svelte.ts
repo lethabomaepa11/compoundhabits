@@ -17,51 +17,56 @@ export type ManualTrackingProps = {
 };
 
 export function createHabitsState(props: () => ManualTrackingProps) {
+	const draft = $state({
+		selection: '',
+		name: '',
+		note: '',
+		occurrences: 3 as number | undefined,
+		frequency: 'week' as 'week' | 'month',
+		date: '',
+		search: ''
+	});
+	const feedback = $state({
+		busy: false,
+		error: '',
+		saved: '',
+		smallerAction: '',
+		targetMessage: ''
+	});
+
 	const habits = $derived(props().habits);
 	const fixedHabit = $derived(props().fixedHabit);
 	const targets = $derived(props().targets ?? []);
 	const reminders = $derived(props().reminders ?? []);
-	let selection = $state('');
-	let search = $state('');
 	const matching = $derived(
 		habits.filter((item) =>
 			[item.name, ...(item.aliases ?? [])].some((value) =>
-				value.toLowerCase().includes(search.trim().toLowerCase())
+				value.toLowerCase().includes(draft.search.trim().toLowerCase())
 			)
 		)
 	);
 	function matchHabit(value: string) {
-		search = value;
+		draft.search = value;
 		const key = value.trim().toLowerCase();
 		const exact = habits.filter((item) =>
 			[item.name, ...(item.aliases ?? [])].some((name) => name.toLowerCase() === key)
 		);
-		selection = exact.length === 1 ? exact[0].id : '';
-		if (key && exact.length === 0) name = value;
+		draft.selection = exact.length === 1 ? exact[0].id : '';
+		if (key && exact.length === 0) draft.name = value;
 	}
-	const habitId = $derived(fixedHabit || selection);
-	let name = $state('');
-	let note = $state('');
-	let occurrences = $state(3);
-	let frequency = $state<'week' | 'month'>('week');
-	let date = $state('');
-	let busy = $state(false);
-	let error = $state('');
-	let saved = $state('');
+	const habitId = $derived(fixedHabit || draft.selection);
 	let requestId = $state('');
 	let completionKey = $state('');
-	let smallerAction = $state('');
 	const currentTarget = $derived(targets.find((target) => target.habit_id === fixedHabit));
 	let nextTarget = $derived(
 		(currentTarget?.occurrences ?? 1) +
 			Math.max(1, Math.round((currentTarget?.occurrences ?? 1) * 0.2))
 	);
-	let targetMessage = $state('');
 
 	async function saveNextTarget() {
-		if (!currentTarget || busy) return;
-		busy = true;
-		targetMessage = '';
+		if (!currentTarget || feedback.busy) return;
+		feedback.busy = true;
+		feedback.targetMessage = '';
 		try {
 			const response = await fetch('/api/tracking', {
 				method: 'POST',
@@ -75,38 +80,39 @@ export function createHabitsState(props: () => ManualTrackingProps) {
 			});
 			const result = await response.json();
 			if (!response.ok) throw new Error(result.message ?? 'Could not update the target.');
-			targetMessage = 'New target saved for next ' + currentTarget.frequency + '.';
+			feedback.targetMessage = 'New target saved for next ' + currentTarget.frequency + '.';
 		} catch (cause) {
-			targetMessage = cause instanceof Error ? cause.message : 'Could not update the target.';
+			feedback.targetMessage =
+				cause instanceof Error ? cause.message : 'Could not update the target.';
 		} finally {
-			busy = false;
+			feedback.busy = false;
 		}
 	}
 
 	async function coach() {
-		if (busy) return;
-		busy = true;
-		error = '';
+		if (feedback.busy) return;
+		feedback.busy = true;
+		feedback.error = '';
 		try {
 			const response = await fetch('/api/habit-coaching', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ goal: name })
+				body: JSON.stringify({ goal: draft.name })
 			});
 			const result = await response.json();
 			if (!response.ok) throw new Error(result.message || 'Could not suggest an action.');
-			name = result.action;
-			smallerAction = result.smallerAction;
+			draft.name = result.action;
+			feedback.smallerAction = result.smallerAction;
 		} catch (cause) {
-			error = cause instanceof Error ? cause.message : 'Could not suggest an action.';
+			feedback.error = cause instanceof Error ? cause.message : 'Could not suggest an action.';
 		} finally {
-			busy = false;
+			feedback.busy = false;
 		}
 	}
 	async function updateReminder(action: 'skip' | 'snooze', habitId: string, date: string) {
-		if (busy) return;
-		busy = true;
-		error = '';
+		if (feedback.busy) return;
+		feedback.busy = true;
+		feedback.error = '';
 		try {
 			const response = await fetch('/api/reminders', {
 				method: 'POST',
@@ -116,9 +122,9 @@ export function createHabitsState(props: () => ManualTrackingProps) {
 			if (!response.ok) throw new Error('Could not update this reminder.');
 			await invalidate('app:habits');
 		} catch (cause) {
-			error = cause instanceof Error ? cause.message : 'Could not update this reminder.';
+			feedback.error = cause instanceof Error ? cause.message : 'Could not update this reminder.';
 		} finally {
-			busy = false;
+			feedback.busy = false;
 		}
 	}
 
@@ -127,34 +133,42 @@ export function createHabitsState(props: () => ManualTrackingProps) {
 		quickId?: string,
 		reminderDate?: string
 	) {
-		if (busy) return;
-		busy = true;
-		error = '';
+		if (feedback.busy) return;
+		feedback.busy = true;
+		feedback.error = '';
 		const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 		const today = dateKey(new Date(), timeZone);
 		const habit =
 			action === 'create' || !(quickId || habitId)
-				? { name, target: { occurrences, frequency } }
+				? {
+						name: draft.name,
+						target: { occurrences: draft.occurrences, frequency: draft.frequency }
+					}
 				: { id: quickId || habitId };
-		const draft = {
-			date: reminderDate || (quickId ? today : date || today),
+		const completion = {
+			date: reminderDate || (quickId ? today : draft.date || today),
 			habit,
-			note: quickId ? '' : note,
+			note: quickId ? '' : draft.note,
 			reminder: !!reminderDate
 		};
-		const key = JSON.stringify(draft);
+		const key = JSON.stringify(completion);
 		if (key !== completionKey || !requestId) {
 			completionKey = key;
 			requestId = crypto.randomUUID();
 		}
 		const payload =
 			action === 'undo'
-				? { action, id: saved }
+				? { action, id: feedback.saved }
 				: action === 'set-target'
-					? { action, habitId, timeZone, target: { occurrences, frequency } }
+					? {
+							action,
+							habitId,
+							timeZone,
+							target: { occurrences: draft.occurrences, frequency: draft.frequency }
+						}
 					: action === 'create'
 						? { action, timeZone, habit }
-						: { action, timeZone, requestId, ...draft };
+						: { action, timeZone, requestId, ...completion };
 		try {
 			const response = await fetch('/api/tracking', {
 				method: 'POST',
@@ -164,16 +178,16 @@ export function createHabitsState(props: () => ManualTrackingProps) {
 			const result = await response.json();
 			if (!response.ok) throw new Error(result.message || 'Could not save. Try again.');
 			if (action === 'record') {
-				saved = result.id;
+				feedback.saved = result.id;
 				requestId = '';
 			}
-			if (action === 'undo') saved = '';
-			if (action === 'create') selection = result.id;
+			if (action === 'undo') feedback.saved = '';
+			if (action === 'create') draft.selection = result.id;
 			await invalidate('app:habits');
 		} catch (cause) {
-			error = cause instanceof Error ? cause.message : 'Could not save. Try again.';
+			feedback.error = cause instanceof Error ? cause.message : 'Could not save. Try again.';
 		} finally {
-			busy = false;
+			feedback.busy = false;
 		}
 	}
 
@@ -192,17 +206,19 @@ export function createHabitsState(props: () => ManualTrackingProps) {
 			})
 	);
 	function useSmallerAction() {
-		name = smallerAction;
-		smallerAction = '';
+		draft.name = feedback.smallerAction;
+		feedback.smallerAction = '';
 	}
 	function submit(event: SubmitEvent) {
 		event.preventDefault();
 		void send('record');
 	}
 	function addAnother() {
-		saved = '';
+		feedback.saved = '';
 	}
 	return {
+		draft,
+		feedback,
 		matchHabit,
 		saveNextTarget,
 		coach,
@@ -211,50 +227,11 @@ export function createHabitsState(props: () => ManualTrackingProps) {
 		useSmallerAction,
 		submit,
 		addAnother,
-		get selection() {
-			return selection;
-		},
-		set selection(value: typeof selection) {
-			selection = value;
-		},
-		get name() {
-			return name;
-		},
-		set name(value: typeof name) {
-			name = value;
-		},
-		get note() {
-			return note;
-		},
-		set note(value: typeof note) {
-			note = value;
-		},
-		get occurrences() {
-			return occurrences;
-		},
-		set occurrences(value: typeof occurrences) {
-			occurrences = value;
-		},
-		get frequency() {
-			return frequency;
-		},
-		set frequency(value: typeof frequency) {
-			frequency = value;
-		},
-		get date() {
-			return date;
-		},
-		set date(value: typeof date) {
-			date = value;
-		},
 		get nextTarget() {
 			return nextTarget;
 		},
 		set nextTarget(value: typeof nextTarget) {
 			nextTarget = value;
-		},
-		get search() {
-			return search;
 		},
 		get matching() {
 			return matching;
@@ -262,23 +239,8 @@ export function createHabitsState(props: () => ManualTrackingProps) {
 		get habitId() {
 			return habitId;
 		},
-		get busy() {
-			return busy;
-		},
-		get error() {
-			return error;
-		},
-		get saved() {
-			return saved;
-		},
-		get smallerAction() {
-			return smallerAction;
-		},
 		get currentTarget() {
 			return currentTarget;
-		},
-		get targetMessage() {
-			return targetMessage;
 		},
 		get rows() {
 			return rows;
@@ -290,13 +252,13 @@ export function createHabitsState(props: () => ManualTrackingProps) {
 			return props().ai;
 		},
 		get canCoach() {
-			return !busy && name.trim().length >= 4;
+			return !feedback.busy && draft.name.trim().length >= 4;
 		},
 		get canCreate() {
-			return !busy && !!name.trim() && !!occurrences;
+			return !feedback.busy && !!draft.name.trim() && !!draft.occurrences;
 		},
 		get canRecord() {
-			return !busy && !saved;
+			return !feedback.busy && !feedback.saved;
 		}
 	};
 }

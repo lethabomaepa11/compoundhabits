@@ -22,12 +22,12 @@
 			{#if due}
 				<button
 					class="btn secondary small"
-					disabled={state.busy}
+					disabled={state.feedback.busy}
 					onclick={() => state.updateReminder('snooze', habit.id, due.scheduled_on)}>Snooze</button
 				>
 				<button
 					class="btn secondary small"
-					disabled={state.busy}
+					disabled={state.feedback.busy}
 					onclick={() => state.updateReminder('skip', habit.id, due.scheduled_on)}>Skip</button
 				>
 			{/if}
@@ -35,17 +35,21 @@
 	{/each}
 	{#if state.fixedHabit && !state.currentTarget}
 		<label class="form-field"
-			>Target occurrences <input type="number" min="1" bind:value={state.occurrences} /></label
+			>Target occurrences <input
+				type="number"
+				min="1"
+				bind:value={state.draft.occurrences}
+			/></label
 		>
 		<label class="form-field"
 			>Period
-			<select bind:value={state.frequency}
+			<select bind:value={state.draft.frequency}
 				><option value="week">Per week</option><option value="month">Per month</option></select
 			>
 		</label>
 		<button
 			class="btn secondary small"
-			disabled={state.busy || !state.occurrences}
+			disabled={state.feedback.busy || !state.draft.occurrences}
 			onclick={() => state.send('set-target')}>Set target</button
 		>
 	{/if}
@@ -58,10 +62,10 @@
 			>
 			<button
 				class="btn secondary small"
-				disabled={state.busy || !state.nextTarget}
+				disabled={state.feedback.busy || !state.nextTarget}
 				onclick={state.saveNextTarget}>Save next target</button
 			>
-			<p role="status">{state.targetMessage}</p>
+			<p role="status">{state.feedback.targetMessage}</p>
 		</details>
 	{/if}
 	<form onsubmit={state.submit}>
@@ -69,14 +73,14 @@
 			<label class="form-field"
 				>Find a habit
 				<input
-					value={state.search}
+					value={state.draft.search}
 					oninput={(event) => state.matchHabit(event.currentTarget.value)}
 					maxlength="120"
 				/>
 			</label>
 			<label class="form-field"
 				>Habit
-				<select bind:value={state.selection}>
+				<select bind:value={state.draft.selection}>
 					<option value="">New habit</option>
 					{#each state.matching as habit (habit.id)}
 						<option value={habit.id}>{habit.name}</option>
@@ -85,7 +89,7 @@
 			</label>
 		{/if}{#if !state.habitId}
 			<label class="form-field"
-				>Habit name <input required bind:value={state.name} maxlength="120" /></label
+				>Habit name <input required bind:value={state.draft.name} maxlength="120" /></label
 			>
 			{#if state.ai}
 				<button
@@ -94,10 +98,11 @@
 					disabled={!state.canCoach}
 					onclick={state.coach}>Suggest a small action with AI</button
 				>
-				{#if state.smallerAction}<button
+				{#if state.feedback.smallerAction}<button
 						class="btn secondary small"
 						type="button"
-						onclick={state.useSmallerAction}>Use smaller step · {state.smallerAction}</button
+						onclick={state.useSmallerAction}
+						>Use smaller step · {state.feedback.smallerAction}</button
 					>{/if}
 			{/if}
 			<label class="form-field"
@@ -105,12 +110,12 @@
 					type="number"
 					min="1"
 					required
-					bind:value={state.occurrences}
+					bind:value={state.draft.occurrences}
 				/></label
 			>
 			<label class="form-field"
 				>Period
-				<select bind:value={state.frequency}
+				<select bind:value={state.draft.frequency}
 					><option value="week">Per week</option><option value="month">Per month</option></select
 				>
 			</label>
@@ -122,21 +127,23 @@
 			>
 		{/if}
 		<label class="form-field"
-			>Note (optional) <input bind:value={state.note} maxlength="2000" /></label
+			>Note (optional) <input bind:value={state.draft.note} maxlength="2000" /></label
 		>
 		<label class="form-field"
-			>Date (defaults to today) <input type="date" bind:value={state.date} /></label
+			>Date (defaults to today) <input type="date" bind:value={state.draft.date} /></label
 		>
 		<button class="btn small" disabled={!state.canRecord}>Save completion</button>
 	</form>
-	{#if state.saved}
+	{#if state.feedback.saved}
 		<p role="status">Completion saved.</p>
-		<button class="btn secondary small" disabled={state.busy} onclick={() => state.send('undo')}
-			>Undo</button
+		<button
+			class="btn secondary small"
+			disabled={state.feedback.busy}
+			onclick={() => state.send('undo')}>Undo</button
 		>
-		<button class="btn secondary small" disabled={state.busy} onclick={state.addAnother}
+		<button class="btn secondary small" disabled={state.feedback.busy} onclick={state.addAnother}
 			>Add another</button
 		>
 	{/if}
-	{#if state.error}<p role="alert">{state.error}</p>{/if}
+	{#if state.feedback.error}<p role="alert">{state.feedback.error}</p>{/if}
 </section>
