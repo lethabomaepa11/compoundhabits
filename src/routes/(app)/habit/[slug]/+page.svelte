@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { ArrowLeft, Check, Sprout, ArrowUpRight } from '@lucide/svelte';
-	import HabitInputText from '#lib/components/custom/HabitInputText.svelte';
 	import ManualTracking from '#lib/components/custom/ManualTracking.svelte';
 	import ReminderSettings from '#lib/components/custom/ReminderSettings.svelte';
 	import GrowthArt from '#lib/components/custom/GrowthArt.svelte';
@@ -34,8 +33,7 @@
 				habitId={data.habit.id}
 				reminder={data.reminders.find((reminder) => reminder.habit_id === data.habit.id)}
 			/>
-			<ManualTracking habits={data.habits} fixedHabit={data.habit.id} targets={data.targets} />
-			<HabitInputText userId={data.profile?.id || ''} />
+			<ManualTracking habits={data.habits} fixedHabit={data.habit.id} reminders={data.reminders} targets={data.targets} />
 			<section>
 				<div class="section-heading">
 					<h2>Your story so far <span>Recent 100 moments</span></h2>

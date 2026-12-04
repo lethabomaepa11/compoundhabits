@@ -36,6 +36,19 @@
 			{/if}
 		</div>
 	{/each}
+	{#if !state.fixedHabit && state.lastPage > 0}
+		<nav aria-label="Habit pages">
+			<button class="text-link" disabled={!state.currentPage} onclick={() => state.turnPage(-1)}
+				>Previous</button
+			>
+			<span>Page {state.currentPage + 1} of {state.lastPage + 1}</span>
+			<button
+				class="text-link"
+				disabled={state.currentPage === state.lastPage}
+				onclick={() => state.turnPage(1)}>Next</button
+			>
+		</nav>
+	{/if}
 	{#if state.fixedHabit && !state.currentTarget}
 		<label class="form-field"
 			>Target occurrences <input
@@ -59,9 +72,14 @@
 	{#if state.currentTarget}
 		<p>{state.currentTarget.points} reward points</p>
 		<details>
-			<summary>Adjust next {state.currentTarget.frequency}'s target</summary>
+			<summary>Adjust next target</summary>
 			<label class="form-field"
 				>Occurrences <input type="number" min="1" bind:value={state.nextTarget} /></label
+			>
+			<label class="form-field"
+				>Period<select bind:value={state.nextFrequency}
+					><option value="week">Per week</option><option value="month">Per month</option></select
+				></label
 			>
 			<button
 				class="btn secondary small"
@@ -138,7 +156,9 @@
 		<button class="btn small" disabled={!state.canRecord}>Save completion</button>
 	</form>
 	{#if state.feedback.saved}
-		<p role="status">Completion saved.</p>
+		<p role="status">
+			Completion saved. <time datetime={state.feedback.savedDate}>{state.feedback.savedDate}</time>
+		</p>
 		<button
 			class="btn secondary small"
 			disabled={state.feedback.busy}

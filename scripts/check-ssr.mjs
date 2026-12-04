@@ -78,6 +78,8 @@ try {
 		`/habit/${habitId}`,
 		'/habits',
 		'/capture',
+		'/capture?mode=manual',
+		'/review',
 		'/journal',
 		`/systems/${systemId}`
 	]) {
@@ -91,12 +93,170 @@ try {
 			assert.ok(html.includes('Read for twenty minutes.'));
 		if (path === '/habits' || path === '/journal' || path.startsWith('/systems/'))
 			assert.ok(html.includes('aria-current="page"'));
-		assert.ok(
-			html.includes('A little reading') ||
-				(path === '/capture' && html.includes('Start with your words.'))
-		);
+		if (path === '/') {
+			assert.ok(html.includes('Reflect on your progress'));
+			assert.doesNotMatch(html, /id="manual-tracking"|class="capture-input"/);
+		}
+		if (path === '/capture') {
+			assert.ok(html.includes('class="capture-input"'));
+			assert.doesNotMatch(html, /id="manual-tracking"|Create system manually/);
+		}
+		if (path.includes('mode=manual')) assert.ok(html.includes('id="manual-tracking"'));
+		if (path === '/review') assert.ok(html.includes('Save reflection'));
+		if (path === '/habits') assert.ok(html.includes('Create system manually'));
 		assert.equal(response.headers.get('cache-control'), 'private, no-store');
 	}
+	async function postForm(path, fields) {
+		const url = new URL(path, env.BETTER_AUTH_URL);
+		return server.respond(
+			new Request(url, {
+				method: 'POST',
+				headers: { cookie, origin: url.origin, accept: 'text/html' },
+				body: new URLSearchParams(fields)
+			}),
+			{ getClientAddress: () => '127.0.0.1' }
+		);
+	}
+	const created = await postForm('/habits?/details', { name: 'Morning routine', description: '' });
+	assert.equal(created.status, 303);
+	const createdSystem = created.headers.get('location');
+	assert.match(createdSystem, /^\/systems\/[0-9a-f-]+$/);
+	assert.equal(
+		(
+			await postForm(createdSystem + '?/details', {
+				name: 'Morning practice',
+				description: 'Before work'
+			})
+		).status,
+		303
+	);
+	assert.equal(
+		(
+			await postForm('/habit/' + habitId + '?/details', {
+				name: 'Read a page',
+				description: 'After breakfast'
+			})
+		).status,
+		303
+	);
+	assert.equal(
+		(await pool.query('SELECT name FROM habits WHERE id=$1 AND user_id=$2', [habitId, userId]))
+			.rows[0].name,
+		'Read a page'
+	);
+	assert.equal(
+		(await postForm('/habits?/details', { name: 'Morning practice', description: '' })).status,
+		409
+	);
+	const secondHabit = randomUUID();
+	await pool.query('INSERT INTO habits(id,user_id,name) VALUES ($1,$2,$3)', [
+		secondHabit,
+		userId,
+		'Stretch'
+	]);
+	const newSystem = createdSystem.split('/').pop();
+	async function move(destination, selections) {
+		const url = new URL('/api/system-membership', env.BETTER_AUTH_URL);
+		const response = await server.respond(
+			new Request(url, {
+				method: 'POST',
+				headers: { cookie, origin: url.origin, 'content-type': 'application/json' },
+				body: JSON.stringify({ destination, habits: selections })
+			}),
+			{ getClientAddress: () => '127.0.0.1' }
+		);
+		return response.status;
+	}
+	assert.equal(
+		await move(newSystem, [
+			{ id: habitId, current: systemId },
+			{ id: secondHabit, current: systemId }
+		]),
+		409
+	);
+	assert.equal(
+		(await pool.query('SELECT system_id FROM habits WHERE id=$1', [habitId])).rows[0].system_id,
+		systemId
+	);
+	assert.equal(
+		await move(newSystem, [
+			{ id: habitId, current: systemId },
+			{ id: secondHabit, current: null }
+		]),
+		200
+	);
+	assert.equal(
+		await move(null, [
+			{ id: habitId, current: newSystem },
+			{ id: secondHabit, current: newSystem }
+		]),
+		200
+	);
+	assert.equal(await move(systemId, [{ id: habitId, current: null }]), 200);
+	assert.equal(
+		(await pool.query('SELECT habit_id FROM activities WHERE entry_id=$1', [entryId])).rows[0]
+			.habit_id,
+		habitId
+	);
+	await pool.query(`UPDATE "user" SET "createdAt"=now()-interval '8 days' WHERE id=$1`, [userId]);
+	async function captureHtml() {
+		const response = await server.respond(
+			new Request(new URL('/capture', env.BETTER_AUTH_URL), { headers: { cookie } }),
+			{ getClientAddress: () => '127.0.0.1' }
+		);
+		assert.equal(response.status, 200);
+		return response.text();
+	}
+	assert.ok((await captureHtml()).includes('id="manual-tracking"'));
+	await pool.query(
+		"INSERT INTO activities(user_id,habit_id,source,text,occurred_on) VALUES ($1,$2,'manual','Past year',date_trunc('year',current_date)-interval '1 year')",
+		[userId, habitId]
+	);
+	for (const frequency of ['week', 'month', 'year']) {
+		if (frequency === 'year') {
+			await pool.query(
+				"INSERT INTO billing_payments(reference,user_id,paid_at,period_end) VALUES ($1,$2,now(),now()+interval '1 month')",
+				[randomUUID(), userId]
+			);
+		}
+		const path = '/review?period=' + frequency;
+		const review = await server.respond(
+			new Request(new URL(path, env.BETTER_AUTH_URL), { headers: { cookie } }),
+			{ getClientAddress: () => '127.0.0.1' }
+		);
+		const recap = await review.text();
+		if (frequency === 'year')
+			assert.ok(recap.replace(/\s+/g, ' ').includes('1 completion across 1 active day.'));
+		const period = recap.match(/name="period" value="(\d{4}-\d{2}-\d{2})"/)?.[1];
+		assert.ok(period);
+		for (const notes of ['First reflection', 'Updated reflection']) {
+			const response = await postForm('/review?/save&period=' + frequency, {
+				frequency,
+				period,
+				notes
+			});
+			assert.equal(response.status, 200);
+			assert.ok((await response.text()).includes('Reflection saved.'));
+		}
+		if (frequency === 'year') {
+			assert.equal(
+				(
+					await pool.query(
+						"SELECT benefit FROM reflections WHERE user_id=$1 AND frequency='year'",
+						[userId]
+					)
+				).rows[0].benefit,
+				'coaching'
+			);
+		}
+		assert.ok((await captureHtml()).includes('class="capture-input"'));
+	}
+	assert.equal(
+		(await pool.query('SELECT count(*)::int AS n FROM earned_ai_access WHERE user_id=$1', [userId]))
+			.rows[0].n,
+		2
+	);
+	console.log('Manual create, edit, duplicate validation and repeat reflection saves passed.');
 	console.log(
 		'Authenticated overview, habits, journal, habit detail and system navigation rendered with real data.'
 	);

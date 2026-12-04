@@ -1,9 +1,11 @@
+import { onMount } from 'svelte';
 import { invalidate } from '$app/navigation';
 import { dateKey } from '#lib/progress.js';
 
 export type ManualTrackingProps = {
 	habits: { id: string; name: string; aliases?: string[] }[];
 	fixedHabit?: string;
+	draftOwner?: string;
 	ai?: boolean;
 	reminders?: { habit_id: string; scheduled_on: string; due: boolean }[];
 	targets?: {
@@ -26,14 +28,27 @@ export function createManualEntryState(props: () => ManualTrackingProps) {
 		date: '',
 		search: ''
 	});
+	onMount(() => {
+		const owner = props().draftOwner;
+		if (!owner) return;
+		try {
+			const saved = JSON.parse(localStorage.getItem('compoundhabits:draft:' + owner) || 'null');
+			if (typeof saved?.text === 'string') draft.note = saved.text.slice(0, 2000);
+		} catch {
+			// Manual entry also works when browser storage is unavailable.
+		}
+	});
 	const feedback = $state({
 		busy: false,
 		error: '',
 		saved: '',
+		savedDate: '',
 		smallerAction: '',
 		targetMessage: ''
 	});
 
+	const pageSize = 20;
+	let page = $state(0);
 	const habits = $derived(props().habits);
 	const fixedHabit = $derived(props().fixedHabit);
 	const targets = $derived(props().targets ?? []);
@@ -45,19 +60,26 @@ export function createManualEntryState(props: () => ManualTrackingProps) {
 			)
 		)
 	);
+	const lastPage = $derived(Math.max(0, Math.ceil(matching.length / pageSize) - 1));
+	const currentPage = $derived(Math.min(page, lastPage));
+	const visibleHabits = $derived(
+		matching.slice(currentPage * pageSize, (currentPage + 1) * pageSize)
+	);
 	function matchHabit(value: string) {
+		page = 0;
 		draft.search = value;
 		const key = value.trim().toLowerCase();
 		const exact = habits.filter((item) =>
 			[item.name, ...(item.aliases ?? [])].some((name) => name.toLowerCase() === key)
 		);
 		draft.selection = exact.length === 1 ? exact[0].id : '';
-		if (key && exact.length === 0) draft.name = value;
+		draft.name = key && exact.length === 0 ? value : '';
 	}
 	const habitId = $derived(fixedHabit || draft.selection);
 	let requestId = $state('');
 	let completionKey = $state('');
 	const currentTarget = $derived(targets.find((target) => target.habit_id === fixedHabit));
+	let nextFrequency = $derived(currentTarget?.frequency ?? 'week');
 	let nextTarget = $derived(
 		(currentTarget?.occurrences ?? 1) +
 			Math.max(1, Math.round((currentTarget?.occurrences ?? 1) * 0.2))
@@ -75,12 +97,13 @@ export function createManualEntryState(props: () => ManualTrackingProps) {
 					action: 'next-target',
 					habitId: fixedHabit,
 					timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-					target: { occurrences: nextTarget, frequency: currentTarget.frequency }
+					target: { occurrences: nextTarget, frequency: nextFrequency }
 				})
 			});
 			const result = await response.json();
 			if (!response.ok) throw new Error(result.message ?? 'Could not update the target.');
-			feedback.targetMessage = 'New target saved for next ' + currentTarget.frequency + '.';
+			feedback.targetMessage =
+				'Target saved. It starts after this ' + currentTarget.frequency + '.';
 		} catch (cause) {
 			feedback.targetMessage =
 				cause instanceof Error ? cause.message : 'Could not update the target.';
@@ -179,6 +202,7 @@ export function createManualEntryState(props: () => ManualTrackingProps) {
 			if (!response.ok) throw new Error(result.message || 'Could not save. Try again.');
 			if (action === 'record') {
 				feedback.saved = result.id;
+				feedback.savedDate = completion.date;
 				requestId = '';
 			}
 			if (action === 'undo') feedback.saved = '';
@@ -192,9 +216,8 @@ export function createManualEntryState(props: () => ManualTrackingProps) {
 	}
 
 	const rows = $derived(
-		habits
-			.filter((habit) => !fixedHabit || habit.id === fixedHabit)
-			.map((habit) => {
+		(fixedHabit ? habits.filter((habit) => habit.id === fixedHabit) : visibleHabits).map(
+			(habit) => {
 				const target = targets.find((item) => item.habit_id === habit.id);
 				const due = reminders.find(
 					(item) =>
@@ -203,7 +226,8 @@ export function createManualEntryState(props: () => ManualTrackingProps) {
 						(!target || target.completed < target.occurrences)
 				);
 				return { habit, target, due, label: 'Record ' + habit.name + ' as done today' };
-			})
+			}
+		)
 	);
 	function useSmallerAction() {
 		draft.name = feedback.smallerAction;
@@ -227,6 +251,12 @@ export function createManualEntryState(props: () => ManualTrackingProps) {
 		useSmallerAction,
 		submit,
 		addAnother,
+		get nextFrequency() {
+			return nextFrequency;
+		},
+		set nextFrequency(value: string) {
+			nextFrequency = value;
+		},
 		get nextTarget() {
 			return nextTarget;
 		},
@@ -234,7 +264,17 @@ export function createManualEntryState(props: () => ManualTrackingProps) {
 			nextTarget = value;
 		},
 		get matching() {
-			return matching;
+			return visibleHabits;
+		},
+		get currentPage() {
+			return currentPage;
+		},
+		get lastPage() {
+			return lastPage;
+		},
+		turnPage(change: number) {
+			page = Math.max(0, Math.min(lastPage, currentPage + change));
+			draft.selection = '';
 		},
 		get habitId() {
 			return habitId;

@@ -35,6 +35,10 @@ it('reviews a capture and waits for confirmation before saving it', async () => 
 		await expect
 			.element(page.getByRole('status'))
 			.toHaveTextContent('Your new habit is ready. You can add another entry below.');
+		expect(JSON.parse(String(fetch.mock.calls[1][1].body)).target).toMatchObject({
+			occurrences: 1,
+			frequency: 'week'
+		});
 		expect(fetch.mock.calls.map(([url]) => url)).toEqual(['/api/process-flow', '/api/activity']);
 	} finally {
 		vi.unstubAllGlobals();

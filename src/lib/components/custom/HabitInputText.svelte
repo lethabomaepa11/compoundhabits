@@ -1,13 +1,5 @@
 <script lang="ts">
-	import {
-		ArrowUpRight,
-		Sparkles,
-		Check,
-		LoaderCircle,
-		Pencil,
-		WifiOff,
-		ShieldCheck
-	} from '@lucide/svelte';
+	import { ArrowUpRight, Check, LoaderCircle, Pencil, WifiOff, ShieldCheck } from '@lucide/svelte';
 	import { createCaptureState } from '#lib/states/capture.state.svelte.js';
 	let { userId = '', expanded = false }: { userId?: string; expanded?: boolean } = $props();
 	const state = createCaptureState(() => ({ userId, expanded }));
@@ -18,10 +10,6 @@
 			<Check size={16} />{state.savedMessage} You can add another entry below.
 		</p>{/if}
 	<div class="capture-card">
-		<div class="capture-top">
-			<Sparkles size={15} class="capture-spark" /><span class="capture-label">A moment for you</span
-			><span class="eyebrow">Little actions. Lasting change.</span>
-		</div>
 		{#if state.preview}
 			<div class="capture-preview" aria-live="polite">
 				<p class="eyebrow">{state.labels[state.preview.proposal.type]}</p>
@@ -97,6 +85,23 @@
 							)?.name || 'Your personal habits'}</span
 						>
 					</div>{/if}
+				{#if state.needsTarget}
+					<label class="form-field"
+						>How many times?<input
+							type="number"
+							min="1"
+							max="2147483647"
+							step="1"
+							bind:value={state.target.occurrences}
+						/></label
+					>
+					<label class="form-field"
+						>Period<select bind:value={state.target.frequency}
+							><option value="week">Per week</option><option value="month">Per month</option
+							></select
+						></label
+					>
+				{/if}
 			</div>
 			<div class="capture-bottom">
 				<button
@@ -109,6 +114,7 @@
 						onclick={state.save}
 						disabled={state.busy ||
 							!state.online ||
+							!state.validTarget ||
 							(state.preview.proposal.type === 'activity' &&
 								(!state.selectedHabit ||
 									(state.selectedHabit === '__new__' && !state.newHabitName.trim())))}
@@ -131,24 +137,6 @@
 					aria-label="Your intention or activity"
 					placeholder="What’s one small thing you did, or want to do?"
 					rows={expanded ? 5 : 2}></textarea>
-				{#if !state.inputText}<div class="capture-suggestions">
-						<button
-							type="button"
-							class="suggestion"
-							onclick={() => state.suggest('I want to read for 20 minutes each evening.')}
-							><span aria-hidden="true">↗</span> Build a reading habit</button
-						><button
-							type="button"
-							class="suggestion"
-							onclick={() => state.suggest('I walked for 20 minutes today.')}
-							>Log a little movement</button
-						><button
-							type="button"
-							class="suggestion"
-							onclick={() => state.suggest('Create a wellbeing system for my health habits.')}
-							>Start a wellbeing system</button
-						>
-					</div>{/if}
 				<div class="capture-bottom">
 					<span class="capture-hint" aria-live="polite"
 						>{#if state.busy}Finding a place for your words…{:else if !state.online}<WifiOff

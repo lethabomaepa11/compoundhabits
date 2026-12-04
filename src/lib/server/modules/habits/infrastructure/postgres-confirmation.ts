@@ -1,3 +1,4 @@
+import initialTarget from './sql/postgres-confirmation/initial-target.sql?raw';
 import select_entries from './sql/postgres-confirmation/select_entries.sql?raw';
 import select_habit_systems from './sql/postgres-confirmation/select_habit_systems.sql?raw';
 import select_habits from './sql/postgres-confirmation/select_habits.sql?raw';
@@ -8,6 +9,7 @@ import update_entries from './sql/postgres-confirmation/update_entries.sql?raw';
 import type { Pool, PoolClient } from 'pg';
 import type {
 	ConfirmationResult,
+	InitialTarget,
 	ConfirmationStore,
 	ReviewedEntryRepository
 } from '../application/confirm-entry.js';
@@ -45,13 +47,26 @@ class PostgresReviewedEntries implements ReviewedEntryRepository {
 		return result.rows[0];
 	}
 
-	async saveHabit(name: string, description: string, systemId: string | null) {
+	async saveHabit(
+		name: string,
+		description: string,
+		systemId: string | null,
+		target?: InitialTarget
+	) {
 		const result = await this.db.query<{ id: string }>(insert_habits, [
 			this.ownerId,
 			systemId,
 			name,
 			description
 		]);
+		if (target)
+			await this.db.query(initialTarget, [
+				this.ownerId,
+				result.rows[0].id,
+				target.effectiveOn,
+				target.frequency,
+				target.occurrences
+			]);
 		return result.rows[0];
 	}
 
