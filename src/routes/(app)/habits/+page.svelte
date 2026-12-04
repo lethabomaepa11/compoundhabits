@@ -2,13 +2,9 @@
 	import { resolve } from '$app/paths';
 	import { Sprout, ArrowUpRight, Plus, Search } from '@lucide/svelte';
 	import { habitTone } from '#lib/progress.js';
+	import { createHabitDirectoryState } from '#lib/states/habit-directory.state.svelte.js';
 	let { data } = $props();
-	let search = $state('');
-	const habits = $derived(
-		data.habits.filter((habit) =>
-			`${habit.name} ${habit.description}`.toLowerCase().includes(search.toLowerCase())
-		)
-	);
+	const state = createHabitDirectoryState(() => ({ data }));
 </script>
 
 <svelte:head><title>My habits · CompoundHabits</title></svelte:head>
@@ -25,11 +21,11 @@
 		><Search size={16} /><input
 			aria-label="Search habits"
 			placeholder="Find a habit…"
-			bind:value={search}
+			bind:value={state.search}
 		/></label
 	>
 	<div class="habit-directory">
-		{#each habits as habit (habit.id)}<a
+		{#each state.habits as habit (habit.id)}<a
 				class="habit-card {habitTone(habit.name)}"
 				href={resolve('/(app)/habit/[slug]', { slug: habit.id })}
 				><div class="habit-card-top">
@@ -49,15 +45,17 @@
 				<Sprout size={30} />
 				<div>
 					<h2 class="serif" style="font-size:28px">
-						{search ? 'Nothing here by that name.' : 'A little possibility starts here.'}
+						{state.search ? 'Nothing here by that name.' : 'A little possibility starts here.'}
 					</h2>
 					<p>
-						{search
+						{state.search
 							? 'Try a different search.'
 							: 'Describe a habit you’d like to build in your next entry.'}
 					</p>
-					{#if !search}<a class="text-link" style="margin-top:12px" href={resolve('/(app)/capture')}
-							>Create your first habit <ArrowUpRight size={13} /></a
+					{#if !state.search}<a
+							class="text-link"
+							style="margin-top:12px"
+							href={resolve('/(app)/capture')}>Create your first habit <ArrowUpRight size={13} /></a
 						>{/if}
 				</div>
 			</div>{/each}

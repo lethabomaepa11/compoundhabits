@@ -1,0 +1,1 @@
+DELETE FROM habit_reminders WHERE user_id=$1 AND habit_id=$2

@@ -1,0 +1,1 @@
+SELECT frequency,period_start::text,notes FROM reflections WHERE user_id=$1 ORDER BY period_start DESC LIMIT 50

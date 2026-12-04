@@ -1,0 +1,1 @@
+SELECT 1 FROM habit_systems WHERE id=$1 AND user_id=$2

@@ -1,0 +1,1 @@
+UPDATE billing_checkouts SET checkout_url=$1 WHERE reference=$2

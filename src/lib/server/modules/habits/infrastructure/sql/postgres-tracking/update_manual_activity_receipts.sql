@@ -1,0 +1,1 @@
+UPDATE manual_activity_receipts SET activity_id=$3 WHERE user_id=$1 AND request_id=$2

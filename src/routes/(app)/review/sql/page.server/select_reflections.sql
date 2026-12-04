@@ -1,0 +1,1 @@
+SELECT notes,benefit,coaching FROM reflections WHERE user_id=$1 AND frequency=$2 AND period_start=$3

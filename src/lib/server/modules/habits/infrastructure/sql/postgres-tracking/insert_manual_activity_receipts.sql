@@ -1,0 +1,1 @@
+INSERT INTO manual_activity_receipts(user_id,request_id,fingerprint) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING

@@ -1,0 +1,1 @@
+UPDATE reminder_occurrences SET activity_id=$4 WHERE user_id=$1 AND habit_id=$2 AND scheduled_on=$3

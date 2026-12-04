@@ -6,8 +6,9 @@
 	import ReminderSettings from '#lib/components/custom/ReminderSettings.svelte';
 	import GrowthArt from '#lib/components/custom/GrowthArt.svelte';
 	import { habitTone, readableDate } from '#lib/progress.js';
+	import { createHabitDetailState } from '#lib/states/habit-detail.state.svelte.js';
 	let { data } = $props();
-	const summary = $derived(data.habits.find((habit) => habit.id === data.habit.id));
+	const state = createHabitDetailState(() => ({ data }));
 </script>
 
 <svelte:head><title>{data.habit.name} · CompoundHabits</title></svelte:head>
@@ -27,7 +28,10 @@
 	</div>
 	<div class="dashboard-grid">
 		<div class="main-column">
-			<ReminderSettings habitId={data.habit.id} reminder={data.reminders.find((reminder) => reminder.habit_id === data.habit.id)} />
+			<ReminderSettings
+				habitId={data.habit.id}
+				reminder={data.reminders.find((reminder) => reminder.habit_id === data.habit.id)}
+			/>
 			<ManualTracking habits={data.habits} fixedHabit={data.habit.id} targets={data.targets} />
 			<HabitInputText userId={data.profile?.id || ''} />
 			<section>
@@ -62,13 +66,13 @@
 			<section class="panel">
 				<p class="eyebrow">One action at a time</p>
 				<div class="stats-top">
-					<strong class="stats-number">{summary?.activity_count || 0}</strong><span
+					<strong class="stats-number">{state.summary?.activity_count || 0}</strong><span
 						class="stats-caption">moments logged</span
 					>
 				</div>
 				<p style="font-size:11px;line-height:1.8;color:var(--muted-foreground)">
-					{summary?.last_activity
-						? `Last little win: ${readableDate(summary.last_activity)}`
+					{state.summary?.last_activity
+						? `Last little win: ${readableDate(state.summary.last_activity)}`
 						: 'Your first little win is still ahead of you.'}
 				</p>
 				<div class="stats-divider">

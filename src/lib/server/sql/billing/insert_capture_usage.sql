@@ -1,0 +1,1 @@
+INSERT INTO capture_usage(user_id,request_id) VALUES ($1,$2)

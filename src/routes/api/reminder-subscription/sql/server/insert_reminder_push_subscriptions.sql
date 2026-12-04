@@ -1,0 +1,2 @@
+INSERT INTO reminder_push_subscriptions(endpoint,user_id,p256dh,auth,time_zone) VALUES ($1,$2,$3,$4,$5)
+		 ON CONFLICT(endpoint) DO UPDATE SET user_id=excluded.user_id,p256dh=excluded.p256dh,auth=excluded.auth,time_zone=excluded.time_zone

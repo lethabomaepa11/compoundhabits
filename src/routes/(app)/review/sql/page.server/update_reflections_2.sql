@@ -1,0 +1,1 @@
+UPDATE reflections SET coaching=$4 WHERE user_id=$1 AND frequency=$2 AND period_start=$3 AND coaching IS NULL

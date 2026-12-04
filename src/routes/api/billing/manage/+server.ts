@@ -1,3 +1,4 @@
+import select_billing_accounts from './sql/server/select_billing_accounts.sql?raw';
 import { error, json } from '@sveltejs/kit';
 import { z } from 'zod';
 import { paystack, hostedUrl } from '#lib/server/billing.js';
@@ -8,7 +9,7 @@ export const POST: RequestHandler = async (event) => {
 	const user = requireUser(event);
 	requireSameOrigin(event);
 	const result = await getDB().query<{ subscription_code: string | null }>(
-		'SELECT subscription_code FROM billing_accounts WHERE user_id=$1',
+		select_billing_accounts,
 		[user.id]
 	);
 	const code = result.rows[0]?.subscription_code;

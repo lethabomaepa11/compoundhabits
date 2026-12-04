@@ -1,3 +1,4 @@
+import update_billing_payments from './sql/server/update_billing_payments.sql?raw';
 import { error, json } from '@sveltejs/kit';
 import { z } from 'zod';
 import { env } from '#lib/server/env.js';
@@ -46,9 +47,7 @@ export const POST: RequestHandler = async ({ request }) => {
 		const verified = z
 			.object({ reference: z.string() })
 			.parse(await paystack(`/transaction/${id}`));
-		await getDB().query('UPDATE billing_payments SET voided=true WHERE reference=$1', [
-			verified.reference
-		]);
+		await getDB().query(update_billing_payments, [verified.reference]);
 	}
 	return json({ received: true });
 };

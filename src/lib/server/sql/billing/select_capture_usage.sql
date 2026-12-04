@@ -1,0 +1,1 @@
+SELECT 1 FROM capture_usage WHERE user_id=$1 AND request_id=$2

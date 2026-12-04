@@ -1,3 +1,5 @@
+import select_habit_systems from './sql/server/select_habit_systems.sql?raw';
+import { moveHabits } from '#lib/server/modules/habits/infrastructure/postgres-membership.js';
 import { error, json, type RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
 import { getDB } from '#lib/server/db.js';
@@ -21,25 +23,10 @@ export const POST: RequestHandler = async (event) => {
 	try {
 		await client.query('BEGIN');
 		if (input.destination) {
-			const destination = await client.query(
-				'SELECT 1 FROM habit_systems WHERE id=$1 AND user_id=$2 FOR KEY SHARE',
-				[input.destination, user.id]
-			);
+			const destination = await client.query(select_habit_systems, [input.destination, user.id]);
 			if (!destination.rowCount) error(404, 'System not found.');
 		}
-		const result = await client.query(
-			`UPDATE habits h SET system_id=$3
-			 FROM unnest($1::uuid[], $2::uuid[]) AS selected(id, current_system)
-			 WHERE h.id=selected.id AND h.user_id=$4
-			 AND h.system_id IS NOT DISTINCT FROM selected.current_system`,
-			[
-				input.habits.map((h) => h.id),
-				input.habits.map((h) => h.current),
-				input.destination,
-				user.id
-			]
-		);
-		if (result.rowCount !== input.habits.length)
+		if (!(await moveHabits(client, user.id, input.habits, input.destination)))
 			error(409, 'A selected habit changed. Refresh and review your selection.');
 		await client.query('COMMIT');
 		return json({ success: true });

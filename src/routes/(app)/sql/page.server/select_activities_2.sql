@@ -1,0 +1,1 @@
+SELECT count(*) AS total,count(DISTINCT occurred_on) AS days FROM activities WHERE user_id=$1 AND reversed_at IS NULL

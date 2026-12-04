@@ -37,6 +37,26 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('message', (event) => {
 	if (event.data?.type === 'SKIP_WAITING') void self.skipWaiting();
 });
+self.addEventListener('push', (event) => {
+	let tag = 'habit-reminder';
+	try {
+		const payload = event.data?.json();
+		if (typeof payload?.tag === 'string') tag = payload.tag;
+	} catch {
+		/* Generic reminder if the payload is unavailable. */
+	}
+	event.waitUntil(
+		self.registration.showNotification('A habit is due', {
+			body: 'Open CompoundHabits to see your reminders.',
+			icon: '/icons/icon-192.png',
+			tag
+		})
+	);
+});
+self.addEventListener('notificationclick', (event) => {
+	event.notification.close();
+	event.waitUntil(self.clients.openWindow('/#manual-tracking'));
+});
 self.addEventListener('fetch', (event) => {
 	const { request } = event;
 	const url = new URL(request.url);

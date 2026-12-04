@@ -1,0 +1,1 @@
+INSERT INTO habit_targets(user_id,habit_id,effective_on,frequency,occurrences) VALUES ($1,$2,$3,$4,$5)

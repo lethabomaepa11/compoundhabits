@@ -1,0 +1,1 @@
+INSERT INTO entries(id,user_id,text,proposal) VALUES ($1,$2,$3,$4) ON CONFLICT(id) DO NOTHING

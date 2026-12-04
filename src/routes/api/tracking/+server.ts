@@ -1,3 +1,5 @@
+import with_habit_targets from './sql/server/with_habit_targets.sql?raw';
+import insert_habit_targets from './sql/server/insert_habit_targets.sql?raw';
 import { error, json, type RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
 import { getDB } from '#lib/server/db.js';
@@ -26,6 +28,7 @@ const timeZone = z
 const command = z.discriminatedUnion('action', [
 	z.strictObject({ action: z.literal('create'), habit: newHabit, timeZone }),
 	z.strictObject({ action: z.literal('set-target'), habitId: z.uuid(), target, timeZone }),
+	z.strictObject({ action: z.literal('next-target'), habitId: z.uuid(), target, timeZone }),
 	z.strictObject({
 		action: z.literal('record'),
 		requestId: z.uuid(),
@@ -50,15 +53,27 @@ export const POST: RequestHandler = async (event) => {
 		}
 		const today = localDate(input.timeZone);
 		event.cookies.set('habit-time-zone', input.timeZone, { path: '/', maxAge: 31536000 });
+		if (input.action === 'next-target') {
+			const target = new HabitTarget(input.target.occurrences, input.target.frequency);
+			const result = await getDB().query(with_habit_targets, [
+				user.id,
+				input.habitId,
+				today,
+				target.frequency,
+				target.occurrences
+			]);
+			if (!result.rowCount) error(409, 'Set a current target before changing the next one.');
+			return json({ success: true });
+		}
 		if (input.action === 'set-target') {
 			const target = new HabitTarget(input.target.occurrences, input.target.frequency);
-			const result = await getDB().query(
-				`INSERT INTO habit_targets(user_id,habit_id,effective_on,frequency,occurrences)
-				SELECT user_id,id,$3,$4,$5 FROM habits WHERE user_id=$1 AND id=$2
-				AND NOT EXISTS (SELECT 1 FROM habit_targets WHERE habit_id=$2 AND user_id=$1)
-				ON CONFLICT DO NOTHING`,
-				[user.id, input.habitId, today, target.frequency, target.occurrences]
-			);
+			const result = await getDB().query(insert_habit_targets, [
+				user.id,
+				input.habitId,
+				today,
+				target.frequency,
+				target.occurrences
+			]);
 			if (!result.rowCount) error(409, 'This habit already has a target or is unavailable.');
 			return json({ success: true });
 		}
@@ -74,7 +89,7 @@ export const POST: RequestHandler = async (event) => {
 		}
 		if (input.date > today) error(422, 'Choose today or an earlier date.');
 		if (input.reminder && (input.date !== today || !('id' in input.habit)))
-			error(422,'Choose a reminder for today.');
+			error(422, 'Choose a reminder for today.');
 		const habit =
 			'id' in input.habit
 				? input.habit

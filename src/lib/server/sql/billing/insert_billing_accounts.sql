@@ -1,0 +1,1 @@
+INSERT INTO billing_accounts(user_id,customer_code) VALUES($1,$2) ON CONFLICT(user_id) DO UPDATE SET customer_code=EXCLUDED.customer_code,updated_at=now()

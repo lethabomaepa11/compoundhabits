@@ -1,0 +1,1 @@
+SELECT reply_id FROM entry_replies WHERE parent_id=$1 AND user_id=$2

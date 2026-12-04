@@ -12,5 +12,9 @@ export const variables = defineEnvVars({
 	BILLING_ENABLED: optional,
 	WAITLIST_OWNER_USER_ID: optional,
 	MJ_APIKEY_PUBLIC: optional,
-	MJ_APIKEY_PRIVATE: optional
+	MJ_APIKEY_PRIVATE: optional,
+	CRON_SECRET: optional,
+	VAPID_PUBLIC_KEY: optional,
+	VAPID_PRIVATE_KEY: optional,
+	VAPID_SUBJECT: optional
 });

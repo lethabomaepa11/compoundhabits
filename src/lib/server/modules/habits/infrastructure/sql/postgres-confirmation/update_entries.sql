@@ -1,0 +1,1 @@
+UPDATE entries SET status='committed', result=$1 WHERE id=$2 AND user_id=$3

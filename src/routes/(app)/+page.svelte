@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import {
 		ArrowUpRight,
@@ -14,28 +13,12 @@
 	} from '@lucide/svelte';
 	import HabitInputText from '#lib/components/custom/HabitInputText.svelte';
 	import ManualTracking from '#lib/components/custom/ManualTracking.svelte';
+	import SystemSuggestion from '#lib/components/custom/SystemSuggestion.svelte';
 	import GrowthArt from '#lib/components/custom/GrowthArt.svelte';
-	import { dateKey, daySeries, habitTone, readableDate } from '#lib/progress.js';
+	import { habitTone, readableDate } from '#lib/progress.js';
+	import { createTodayState } from '#lib/states/today.state.svelte.js';
 	let { data } = $props();
-	let today = $state(new Date().toISOString().slice(0, 10));
-	let search = $state('');
-	let journalFilter = $state('all');
-
-	const week = $derived(daySeries(data.daily || [], today));
-	const weekTotal = $derived(week.reduce((sum, day) => sum + day.count, 0));
-	const activeWeekDays = $derived(week.filter((day) => day.count > 0).length);
-	const maxCount = $derived(Math.max(1, ...week.map((day) => day.count)));
-	const habits = $derived(
-		data.habits.filter((habit) => habit.name.toLowerCase().includes(search.toLowerCase()))
-	);
-	const activities = $derived(
-		data.activities.filter(
-			(activity) => journalFilter !== 'today' || activity.occurred_on === today
-		)
-	);
-	onMount(() => {
-		today = dateKey(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone);
-	});
+	const state = createTodayState(() => ({ data }));
 </script>
 
 <svelte:head
@@ -114,7 +97,12 @@
 		</div>
 		<div class="dashboard-grid">
 			<div class="main-column">
-				<ManualTracking habits={data.habits} targets={data.targets} ai={data.ai?.active} reminders={data.reminders} />
+				<ManualTracking
+					habits={data.habits}
+					targets={data.targets}
+					ai={data.ai?.active}
+					reminders={data.reminders}
+				/>
 				{#if data.ai?.active}
 					<p class="muted">
 						AI access until {new Intl.DateTimeFormat('en-ZA', {
@@ -133,11 +121,11 @@
 							><Search size={15} /><input
 								aria-label="Find a habit"
 								placeholder="Find a habit…"
-								bind:value={search}
+								bind:value={state.search}
 							/></label
 						>{/if}
 					<div class="habit-grid">
-						{#each habits as habit (habit.id)}<a
+						{#each state.habits as habit (habit.id)}<a
 								class="habit-card {habitTone(habit.name)}"
 								href={resolve('/(app)/habit/[slug]', { slug: habit.id })}
 								><div class="habit-card-top">
@@ -160,8 +148,8 @@
 									>
 								</div></a
 							>
-						{:else}{#if search}<div class="journal-empty">
-									No habits match “{search}”. Try another name.
+						{:else}{#if state.search}<div class="journal-empty">
+									No habits match “{state.search}”. Try another name.
 								</div>{:else}<div class="habit-empty">
 									<Sprout size={35} />
 									<div>
@@ -179,18 +167,18 @@
 						<h2>The little wins <span>Your activity journal</span></h2>
 						<div class="filter-tabs" aria-label="Filter activity">
 							<button
-								class:active={journalFilter === 'all'}
-								aria-pressed={journalFilter === 'all'}
-								onclick={() => (journalFilter = 'all')}>Recent</button
+								class:active={state.journalFilter === 'all'}
+								aria-pressed={state.journalFilter === 'all'}
+								onclick={() => (state.journalFilter = 'all')}>Recent</button
 							><button
-								class:active={journalFilter === 'today'}
-								aria-pressed={journalFilter === 'today'}
-								onclick={() => (journalFilter = 'today')}>Today</button
+								class:active={state.journalFilter === 'today'}
+								aria-pressed={state.journalFilter === 'today'}
+								onclick={() => (state.journalFilter = 'today')}>Today</button
 							>
 						</div>
 					</div>
 					<div class="journal">
-						{#each activities as activity (activity.id)}<article
+						{#each state.activities as activity (activity.id)}<article
 								class="journal-row {habitTone(activity.habit_name)}"
 							>
 								<span class="habit-icon"><Check size={15} /></span>
@@ -202,7 +190,7 @@
 										>{#if activity.quantity !== null}<span class="journal-quantity"
 												>{activity.quantity} {activity.unit || ''}</span
 											>{/if}<time datetime={activity.occurred_on}
-											>{activity.occurred_on === today
+											>{activity.occurred_on === state.today
 												? 'Today'
 												: readableDate(activity.occurred_on)}</time
 										>
@@ -211,7 +199,7 @@
 							</article>{:else}<div class="journal-empty">
 								<Sparkles size={19} style="color:#829966;margin-bottom:10px" />
 								<p>
-									{journalFilter === 'today'
+									{state.journalFilter === 'today'
 										? 'A fresh page for today. Your next little win belongs here.'
 										: 'This is where your small actions become a bigger story. Log your first moment above.'}
 								</p>
@@ -226,25 +214,25 @@
 						<span class="tiny-tag">Last 7 days</span>
 					</div>
 					<div class="stats-top">
-						<strong class="stats-number">{weekTotal}</strong><span class="stats-caption"
-							>{weekTotal === 1 ? 'little win' : 'little wins'}</span
+						<strong class="stats-number">{state.weekTotal}</strong><span class="stats-caption"
+							>{state.weekTotal === 1 ? 'little win' : 'little wins'}</span
 						>
 					</div>
 					<p style="font-size:10px;color:var(--muted-foreground)">
-						{activeWeekDays
-							? `You showed up on ${activeWeekDays} of the last 7 days.`
+						{state.activeWeekDays
+							? `You showed up on ${state.activeWeekDays} of the last 7 days.`
 							: 'Every day is another place to begin.'}
 					</p>
 					<div
 						class="week-chart"
 						role="img"
-						aria-label={`Activities in the last seven days: ${week.map((day) => `${day.day}: ${day.count}`).join(', ')}`}
+						aria-label={`Activities in the last seven days: ${state.week.map((day) => `${day.day}: ${day.count}`).join(', ')}`}
 					>
-						{#each week as day (day.day)}<div class="week-column">
+						{#each state.week as day (day.day)}<div class="week-column">
 								<div class="week-bar-track" title={`${day.day}: ${day.count} activities`}>
 									<div
 										class="week-bar"
-										style:height={`${day.count ? Math.max(12, (day.count / maxCount) * 100) : 4}%`}
+										style:height={`${day.count ? Math.max(12, (day.count / state.maxCount) * 100) : 4}%`}
 									></div>
 								</div>
 								<span>{day.label}</span>
@@ -267,6 +255,9 @@
 					<GrowthArt />
 				</section>
 				<section class="panel" id="systems">
+					{#if data.ai?.active && data.habits.length > 1}<SystemSuggestion
+							systems={data.systems}
+						/>{/if}
 					<div class="panel-header">
 						<h2 class="panel-title">The bigger picture</h2>
 						<Layers size={15} class="muted" />

@@ -1,0 +1,1 @@
+UPDATE billing_accounts SET subscription_code=$1,status=$2,updated_at=now() WHERE customer_code=$3

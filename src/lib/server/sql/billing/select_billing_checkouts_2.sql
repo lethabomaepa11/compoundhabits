@@ -1,0 +1,1 @@
+SELECT user_id,email,plan_code FROM billing_checkouts WHERE reference=$1
