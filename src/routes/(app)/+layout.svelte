@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import {
 		LayoutDashboard,
+		Layers,
 		Sprout,
 		BookOpen,
 		Plus,
@@ -53,6 +54,7 @@
 					href={resolve('/(app)')}
 					class:active={state.currentSection === 'overview'}
 					aria-current={state.currentSection === 'overview' ? 'page' : undefined}
+					onclick={() => (state.menuOpen = false)}
 					><LayoutDashboard size={16} /> Overview</a
 				>
 				<a
@@ -69,16 +71,13 @@
 					aria-current={state.currentSection === 'journal' ? 'page' : undefined}
 					onclick={() => (state.menuOpen = false)}><BookOpen size={16} /> Activity journal</a
 				>
+				<a href={resolve('/(app)/systems')}
+					class:active={state.currentSection === 'systems'}
+					aria-current={state.currentSection === 'systems' && !page.params.systemId ? 'page' : undefined}
+					onclick={() => (state.menuOpen = false)}><Layers size={16} /> Systems</a>
 			</nav>
 			<div class="rail-systems">
-				<p class="rail-label">
-					<a
-						href={resolve('/(app)/systems')}
-						aria-current={state.currentSection === 'systems' && !page.params.systemId
-							? 'page'
-							: undefined}>Your systems</a
-					> <span style="float:right">{data.systems.length}</span>
-				</p>
+				<p class="rail-label">Your systems</p>
 				{#each data.systems as system (system.id)}<a
 						class="rail-system"
 						href={resolve('/(app)/systems/[systemId]', { systemId: system.id })}
@@ -88,7 +87,7 @@
 						onclick={() => (state.menuOpen = false)}>{system.name}</a
 					>
 				{:else}<p class="rail-empty">
-						A home for habits that grow together. Create your first system in the entry box.
+						No systems yet.
 					</p>{/each}
 			</div>
 			<a
@@ -104,11 +103,10 @@
 				class:active={state.currentSection === 'billing'}
 				aria-current={state.currentSection === 'billing' ? 'page' : undefined}>Your plan</a
 			>
-			<a class="rail-system" href={resolve('/(app)/settings')}>Settings</a>
-			<div class="rail-note">
-				<p>Small steps.<br />Extraordinary you.</p>
-				<span>Progress is a practice.<br />Make a little room for it today.</span>
-			</div>
+			<a class="rail-system" href={resolve('/(app)/settings')}
+				class:active={state.currentSection === 'settings'}
+				aria-current={state.currentSection === 'settings' ? 'page' : undefined}
+				onclick={() => (state.menuOpen = false)}>Settings</a>
 			<button
 				class="install-action"
 				style="color:#bdcdb0;margin-bottom:14px"

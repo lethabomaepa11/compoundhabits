@@ -19,3 +19,7 @@ Copy the QA variables into **Settings → Environment Variables** in the QA Verc
 ## Paystack sandbox
 
 Use an `sk_test_` key and an R49 monthly test plan. Set `BILLING_ENABLED=true` after both are configured. The callback is `https://compoundhabits-qa.vercel.app/billing` and the webhook is `https://compoundhabits-qa.vercel.app/api/billing/webhook`. If Paystack supplies a test webhook signing secret, store it in `PAYSTACK_WEBHOOK_SECRET`. The test-key fallback is included in PR #21.
+
+## App reminders
+
+QA uses its own VAPID credentials and dispatch secret. Enable device notifications and choose **Send daily app reminders** in Settings. The defaults are 09:00, 12:00, and 21:00 in the subscribed device's time zone. The GitHub scheduler uses QA_CRON_SECRET and QA_PUSH_REMINDERS_ENABLED after the workflow reaches main.

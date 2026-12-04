@@ -11,22 +11,20 @@ export function createWorkspaceState(props: () => { data: LayoutData }) {
 
 	const data = $derived(props().data);
 
+	const sections = {
+		'/': 'overview',
+		'/billing': 'billing',
+		'/whats-new': 'updates',
+		'/capture': 'capture',
+		'/habits': 'habits',
+		'/journal': 'journal',
+		'/systems': 'systems',
+		'/settings': 'settings',
+		'/review': 'review'
+	} as const;
+	const sectionPath = $derived('/' + page.url.pathname.split('/')[1]);
 	const currentSection = $derived(
-		page.url.pathname === '/billing'
-			? 'billing'
-			: page.url.pathname === '/whats-new'
-				? 'updates'
-				: page.url.pathname === '/capture'
-					? 'capture'
-					: page.url.pathname.startsWith('/habits')
-						? 'habits'
-						: page.url.pathname.startsWith('/journal')
-							? 'journal'
-							: page.url.pathname.startsWith('/systems')
-								? 'systems'
-								: page.params.slug
-									? 'habit'
-									: 'overview'
+		sections[sectionPath as keyof typeof sections] ?? (page.params.slug ? 'habit' : 'overview')
 	);
 
 	const sectionTitle = $derived(
@@ -36,7 +34,9 @@ export function createWorkspaceState(props: () => { data: LayoutData }) {
 			capture: 'New entry',
 			habits: 'My habits',
 			journal: 'Activity journal',
-			systems: 'Your systems',
+			systems: 'Systems',
+			settings: 'Settings',
+			review: 'Review',
 			habit: 'Habit details',
 			overview: 'Overview'
 		}[currentSection]
