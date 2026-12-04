@@ -1,14 +1,17 @@
 <script lang="ts">
 	import { ArrowUpRight, Check, LoaderCircle, Pencil, WifiOff, ShieldCheck } from '@lucide/svelte';
 	import { createCaptureState } from '#lib/states/capture.state.svelte.js';
+	import SaveCelebration from './SaveCelebration.svelte';
 	let { userId = '', expanded = false }: { userId?: string; expanded?: boolean } = $props();
 	const state = createCaptureState(() => ({ userId, expanded }));
 </script>
 
 <section id="capture" aria-label="Add an entry" aria-busy={state.busy} class:expanded>
-	{#if state.savedMessage}<p class="capture-success" role="status">
-			<Check size={16} />{state.savedMessage} You can add another entry below.
-		</p>{/if}
+	{#if state.savedMessage}
+		<SaveCelebration habit={state.savedHabit}
+			>{state.savedMessage} You can add another entry below.</SaveCelebration
+		>
+	{/if}
 	<div class="capture-card">
 		{#if state.preview}
 			<div class="capture-preview" aria-live="polite">
