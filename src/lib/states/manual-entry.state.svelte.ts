@@ -79,6 +79,7 @@ export function createManualEntryState(props: () => ManualTrackingProps) {
 	let requestId = $state('');
 	let completionKey = $state('');
 	const currentTarget = $derived(targets.find((target) => target.habit_id === fixedHabit));
+	let nextFrequency = $derived(currentTarget?.frequency ?? 'week');
 	let nextTarget = $derived(
 		(currentTarget?.occurrences ?? 1) +
 			Math.max(1, Math.round((currentTarget?.occurrences ?? 1) * 0.2))
@@ -96,12 +97,13 @@ export function createManualEntryState(props: () => ManualTrackingProps) {
 					action: 'next-target',
 					habitId: fixedHabit,
 					timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-					target: { occurrences: nextTarget, frequency: currentTarget.frequency }
+					target: { occurrences: nextTarget, frequency: nextFrequency }
 				})
 			});
 			const result = await response.json();
 			if (!response.ok) throw new Error(result.message ?? 'Could not update the target.');
-			feedback.targetMessage = 'New target saved for next ' + currentTarget.frequency + '.';
+			feedback.targetMessage =
+				'Target saved. It starts after this ' + currentTarget.frequency + '.';
 		} catch (cause) {
 			feedback.targetMessage =
 				cause instanceof Error ? cause.message : 'Could not update the target.';
@@ -249,6 +251,12 @@ export function createManualEntryState(props: () => ManualTrackingProps) {
 		useSmallerAction,
 		submit,
 		addAnother,
+		get nextFrequency() {
+			return nextFrequency;
+		},
+		set nextFrequency(value: string) {
+			nextFrequency = value;
+		},
 		get nextTarget() {
 			return nextTarget;
 		},

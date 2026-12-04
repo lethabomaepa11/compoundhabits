@@ -198,13 +198,36 @@ try {
 			.habit_id,
 		habitId
 	);
+	await pool.query(`UPDATE "user" SET "createdAt"=now()-interval '8 days' WHERE id=$1`, [userId]);
+	async function captureHtml() {
+		const response = await server.respond(
+			new Request(new URL('/capture', env.BETTER_AUTH_URL), { headers: { cookie } }),
+			{ getClientAddress: () => '127.0.0.1' }
+		);
+		assert.equal(response.status, 200);
+		return response.text();
+	}
+	assert.ok((await captureHtml()).includes('id="manual-tracking"'));
+	await pool.query(
+		"INSERT INTO activities(user_id,habit_id,source,text,occurred_on) VALUES ($1,$2,'manual','Past year',date_trunc('year',current_date)-interval '1 year')",
+		[userId, habitId]
+	);
 	for (const frequency of ['week', 'month', 'year']) {
+		if (frequency === 'year') {
+			await pool.query(
+				"INSERT INTO billing_payments(reference,user_id,paid_at,period_end) VALUES ($1,$2,now(),now()+interval '1 month')",
+				[randomUUID(), userId]
+			);
+		}
 		const path = '/review?period=' + frequency;
 		const review = await server.respond(
 			new Request(new URL(path, env.BETTER_AUTH_URL), { headers: { cookie } }),
 			{ getClientAddress: () => '127.0.0.1' }
 		);
-		const period = (await review.text()).match(/name="period" value="(\d{4}-\d{2}-\d{2})"/)?.[1];
+		const recap = await review.text();
+		if (frequency === 'year')
+			assert.ok(recap.replace(/\s+/g, ' ').includes('1 completion across 1 active day.'));
+		const period = recap.match(/name="period" value="(\d{4}-\d{2}-\d{2})"/)?.[1];
 		assert.ok(period);
 		for (const notes of ['First reflection', 'Updated reflection']) {
 			const response = await postForm('/review?/save&period=' + frequency, {
@@ -215,11 +238,23 @@ try {
 			assert.equal(response.status, 200);
 			assert.ok((await response.text()).includes('Reflection saved.'));
 		}
+		if (frequency === 'year') {
+			assert.equal(
+				(
+					await pool.query(
+						"SELECT benefit FROM reflections WHERE user_id=$1 AND frequency='year'",
+						[userId]
+					)
+				).rows[0].benefit,
+				'coaching'
+			);
+		}
+		assert.ok((await captureHtml()).includes('class="capture-input"'));
 	}
 	assert.equal(
 		(await pool.query('SELECT count(*)::int AS n FROM earned_ai_access WHERE user_id=$1', [userId]))
 			.rows[0].n,
-		3
+		2
 	);
 	console.log('Manual create, edit, duplicate validation and repeat reflection saves passed.');
 	console.log(

@@ -23,8 +23,14 @@
 		<section class="panel">
 			<h2>Previous {data.frequency} · from {data.period.start}</h2>
 			{#if data.metrics.entries}
-				<p>{data.metrics.entries} completions across {data.metrics.days} active days.</p>
-				{#if data.frequency === 'year'}<p>{data.metrics.months} active months.</p>{/if}
+				<p>
+					{data.metrics.entries}
+					{data.metrics.entries === 1 ? 'completion' : 'completions'} across {data.metrics.days} active
+					{data.metrics.days === 1 ? 'day' : 'days'}.
+				</p>
+				{#if data.frequency === 'year'}<p>
+						{data.metrics.months} active {data.metrics.months === 1 ? 'month' : 'months'}.
+					</p>{/if}
 			{:else}
 				<p>No entries recorded.</p>
 			{/if}

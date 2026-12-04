@@ -6,5 +6,5 @@ WITH active AS (
 				INSERT INTO habit_targets(user_id,habit_id,effective_on,frequency,occurrences)
 				SELECT $1,habit_id,(date_trunc(frequency,$3::date) +
 					CASE WHEN frequency='week' THEN interval '7 days' ELSE interval '1 month' END)::date,
-					frequency,$5 FROM active WHERE frequency=$4
-				ON CONFLICT (habit_id,effective_on) DO UPDATE SET occurrences=excluded.occurrences
+					$4,$5 FROM active
+				ON CONFLICT (habit_id,effective_on) DO UPDATE SET frequency=excluded.frequency, occurrences=excluded.occurrences

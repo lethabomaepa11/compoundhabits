@@ -16,6 +16,7 @@ const stored = new Map();
 const removed = [];
 let precached = [];
 let claimed = false;
+let openedPath;
 let skipWaiting = false;
 const cache = {
 	async addAll(paths) {
@@ -36,6 +37,9 @@ const worker = {
 		listeners.set(name, handler);
 	},
 	clients: {
+		async openWindow(path) {
+			openedPath = path;
+		},
 		async claim() {
 			claimed = true;
 		}
@@ -103,6 +107,21 @@ assert.equal(await fetchEvent('/api/auth/get-session'), undefined);
 assert.equal(await fetchEvent('/api/activity', 'POST'), undefined);
 assert.equal(await fetchEvent('/__data.json'), undefined);
 assert.equal(await (await fetchEvent('/icons/icon-192.png')).text(), 'Static asset');
+const reminderHabit = 'cfee19d8-7136-4f10-a77c-742434d14328';
+for (const [tag, expected] of [
+	[reminderHabit + ':2026-12-04', '/habit/' + reminderHabit],
+	['habit-reminder', '/capture?mode=manual']
+]) {
+	let navigation;
+	listeners.get('notificationclick')({
+		notification: { tag, close() {} },
+		waitUntil(promise) {
+			navigation = promise;
+		}
+	});
+	await navigation;
+	assert.equal(openedPath, expected);
+}
 listeners.get('message')({ data: { type: 'SKIP_WAITING' } });
 assert.equal(skipWaiting, true);
 console.log(

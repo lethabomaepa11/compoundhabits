@@ -1,3 +1,4 @@
+import scheduleTarget from '../../../../../routes/api/tracking/sql/server/with_habit_targets.sql?raw';
 import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import type { Pool } from 'pg';
@@ -78,6 +79,18 @@ it('keeps reviewed records, deduplicates a manual save and reverses only the own
 		]);
 		expect(await currentTargets(pool, 'owner', '2026-12-07')).toMatchObject([
 			{ completed: 0, streak: 1 }
+		]);
+		const manual = (
+			await db.query<{ id: string }>(
+				"SELECT id FROM habits WHERE user_id='owner' AND name='Manual'"
+			)
+		).rows[0].id;
+		await db.query(scheduleTarget, ['owner', manual, '2026-12-04', 'month', 8]);
+		expect(await currentTargets(pool, 'owner', '2026-12-06')).toMatchObject([
+			{ frequency: 'week', occurrences: 1 }
+		]);
+		expect(await currentTargets(pool, 'owner', '2026-12-07')).toMatchObject([
+			{ frequency: 'month', occurrences: 8, completed: 0 }
 		]);
 		await tracking.undo(id);
 		expect(await currentTargets(pool, 'owner', '2026-12-04')).toMatchObject([

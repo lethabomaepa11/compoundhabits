@@ -72,9 +72,14 @@
 	{#if state.currentTarget}
 		<p>{state.currentTarget.points} reward points</p>
 		<details>
-			<summary>Adjust next {state.currentTarget.frequency}'s target</summary>
+			<summary>Adjust next target</summary>
 			<label class="form-field"
 				>Occurrences <input type="number" min="1" bind:value={state.nextTarget} /></label
+			>
+			<label class="form-field"
+				>Period<select bind:value={state.nextFrequency}
+					><option value="week">Per week</option><option value="month">Per month</option></select
+				></label
 			>
 			<button
 				class="btn secondary small"
