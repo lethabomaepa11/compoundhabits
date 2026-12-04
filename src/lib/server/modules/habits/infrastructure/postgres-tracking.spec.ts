@@ -29,9 +29,10 @@ it('keeps reviewed records, deduplicates a manual save and reverses only the own
 	dependencies.pool = pool;
 	try {
 		await db.exec(
-			`CREATE TABLE "user"(id text PRIMARY KEY); INSERT INTO "user" VALUES ('owner'),('other');`
+			`CREATE TABLE "user"(id text PRIMARY KEY, "createdAt" timestamptz DEFAULT now()); INSERT INTO "user"(id) VALUES ('owner'),('other');`
 		);
 		await db.exec(migration('001-initial.sql'));
+		await db.exec(migration('003-billing.sql'));
 		const old = await db.query<{ id: string }>(
 			"INSERT INTO habits(user_id,name) VALUES ('owner','Existing') RETURNING id"
 		);
@@ -52,7 +53,8 @@ it('keeps reviewed records, deduplicates a manual save and reverses only the own
 			'009-reminders.sql',
 			'010-reminder-reward-link.sql',
 			'011-reflection-coaching.sql',
-			'012-reminder-push.sql'
+			'012-reminder-push.sql',
+			'013-habit-read-functions.sql'
 		])
 			await db.exec(migration(name));
 

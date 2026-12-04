@@ -1,0 +1,1 @@
+SELECT occurred_on::text AS day,count(*)::int AS count FROM activities WHERE user_id=$1 AND reversed_at IS NULL AND occurred_on >= current_date - interval '180 days' GROUP BY occurred_on ORDER BY occurred_on

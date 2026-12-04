@@ -1,0 +1,1 @@
+INSERT INTO billing_checkouts(reference,user_id,email,plan_code) VALUES ($1,$2,$3,$4)

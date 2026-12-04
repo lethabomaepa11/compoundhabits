@@ -1,0 +1,1 @@
+INSERT INTO entry_replies(parent_id,reply_id,user_id) VALUES($1,$2,$3) ON CONFLICT(parent_id) DO NOTHING

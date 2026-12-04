@@ -1,3 +1,15 @@
+import select_activities from './sql/page.server/select_activities.sql?raw';
+import select_reflections from './sql/page.server/select_reflections.sql?raw';
+import select_reflections_2 from './sql/page.server/select_reflections_2.sql?raw';
+import update_reflections from './sql/page.server/update_reflections.sql?raw';
+import select_reflections_3 from './sql/page.server/select_reflections_3.sql?raw';
+import select_activities_2 from './sql/page.server/select_activities_2.sql?raw';
+import update_reflections_2 from './sql/page.server/update_reflections_2.sql?raw';
+import delete_capture_usage from './sql/page.server/delete_capture_usage.sql?raw';
+import select_billing_payments from './sql/page.server/select_billing_payments.sql?raw';
+import insert_reflections from './sql/page.server/insert_reflections.sql?raw';
+import update_reflections_3 from './sql/page.server/update_reflections_3.sql?raw';
+import insert_earned_ai_access from './sql/page.server/insert_earned_ai_access.sql?raw';
 import { fail, redirect } from '@sveltejs/kit';
 import { z } from 'zod';
 import { getDB } from '#lib/server/db.js';
@@ -34,22 +46,18 @@ export const load: PageServerLoad = async ({ locals, cookies, url }) => {
 	const frequency = frequencySchema.catch('week').parse(url.searchParams.get('period'));
 	const period = previousPeriod(frequency, today(cookies.get('habit-time-zone')));
 	const [metrics, saved, history] = await Promise.all([
-		getDB().query<{ entries: number; days: number; months: number }>(
-			`SELECT count(*)::int AS entries,count(DISTINCT occurred_on)::int AS days,
-			 count(DISTINCT date_trunc('month',occurred_on))::int AS months
-			 FROM activities WHERE user_id=$1 AND occurred_on >= $2 AND occurred_on < $3 AND reversed_at IS NULL`,
-			[owner, period.start, period.end]
-		),
+		getDB().query<{ entries: number; days: number; months: number }>(select_activities, [
+			owner,
+			period.start,
+			period.end
+		]),
 		getDB().query<{
 			notes: string;
 			benefit: string;
 			coaching: z.infer<typeof coachingSchema> | null;
-		}>(
-			'SELECT notes,benefit,coaching FROM reflections WHERE user_id=$1 AND frequency=$2 AND period_start=$3',
-			[owner, frequency, period.start]
-		),
+		}>(select_reflections, [owner, frequency, period.start]),
 		getDB().query<{ frequency: string; period_start: string; notes: string }>(
-			'SELECT frequency,period_start::text,notes FROM reflections WHERE user_id=$1 ORDER BY period_start DESC LIMIT 50',
+			select_reflections_2,
 			[owner]
 		)
 	]);
@@ -74,11 +82,12 @@ export const actions: Actions = {
 			.safeParse(Object.fromEntries(await request.formData()));
 		if (!input.success) return fail(400, { message: 'Enter a short experiment.' });
 		const { frequency, period, experiment } = input.data;
-		const result = await getDB().query(
-			`UPDATE reflections SET coaching=jsonb_set(coaching,'{experiment}',to_jsonb($4::text))
-			 WHERE user_id=$1 AND frequency=$2 AND period_start=$3 AND coaching IS NOT NULL`,
-			[locals.user.id, frequency, period, experiment]
-		);
+		const result = await getDB().query(update_reflections, [
+			locals.user.id,
+			frequency,
+			period,
+			experiment
+		]);
 		if (!result.rowCount) return fail(404, { message: 'Coaching recap not found.' });
 		return { message: 'Experiment saved.' };
 	},
@@ -94,21 +103,16 @@ export const actions: Actions = {
 		if (current.start !== period)
 			return fail(409, { message: 'Refresh the review and try again.' });
 		const db = getDB();
-		const review = await db.query<{ coaching: unknown }>(
-			"SELECT coaching FROM reflections WHERE user_id=$1 AND frequency=$2 AND period_start=$3 AND benefit='coaching'",
-			[owner, frequency, period]
-		);
+		const review = await db.query<{ coaching: unknown }>(select_reflections_3, [
+			owner,
+			frequency,
+			period
+		]);
 		if (!review.rowCount) return fail(404, { message: 'Save your reflection first.' });
 		if (review.rows[0].coaching) return { message: 'Your recap is ready.' };
 		if (!(await billingStatus(owner)).pro)
 			return fail(403, { message: 'An active Pro plan is required to generate the recap.' });
-		const activity = await db.query(
-			`SELECT h.name,count(*)::int AS completions,count(DISTINCT a.occurred_on)::int AS days
-			 FROM activities a JOIN habits h ON h.id=a.habit_id AND h.user_id=a.user_id
-			 WHERE a.user_id=$1 AND a.occurred_on >= $2 AND a.occurred_on < $3 AND a.reversed_at IS NULL
-			 GROUP BY h.id ORDER BY completions DESC LIMIT 12`,
-			[owner, period, current.end]
-		);
+		const activity = await db.query(select_activities_2, [owner, period, current.end]);
 		const requestId = crypto.randomUUID();
 		await reserveCapture(owner, requestId);
 		try {
@@ -129,16 +133,10 @@ export const actions: Actions = {
 			const coaching = coachingSchema.parse(
 				JSON.parse(response.choices[0]?.message.content || '{}')
 			);
-			await db.query(
-				'UPDATE reflections SET coaching=$4 WHERE user_id=$1 AND frequency=$2 AND period_start=$3 AND coaching IS NULL',
-				[owner, frequency, period, JSON.stringify(coaching)]
-			);
+			await db.query(update_reflections_2, [owner, frequency, period, JSON.stringify(coaching)]);
 			return { message: 'Your recap is ready.' };
 		} catch {
-			await db.query('DELETE FROM capture_usage WHERE user_id=$1 AND request_id=$2', [
-				owner,
-				requestId
-			]);
+			await db.query(delete_capture_usage, [owner, requestId]);
 			return fail(502, { message: 'Could not generate a recap. Try again later.' });
 		}
 	},
@@ -154,30 +152,27 @@ export const actions: Actions = {
 		const db = await getDB().connect();
 		try {
 			await db.query('BEGIN');
-			const account = await db.query<{ created_at: Date; paid: boolean }>(
-				`SELECT "createdAt" AS created_at, EXISTS (
-				 SELECT 1 FROM billing_payments WHERE user_id=$1 AND NOT voided AND period_end>now()
-				) AS paid FROM "user" WHERE id=$1 FOR UPDATE`,
-				[owner]
-			);
+			const account = await db.query<{ created_at: Date; paid: boolean }>(select_billing_payments, [
+				owner
+			]);
 			const { created_at, paid } = account.rows[0];
 			const benefit = paid ? 'coaching' : 'ai-days';
-			const inserted = await db.query(
-				'INSERT INTO reflections(user_id,frequency,period_start,notes,benefit) VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING',
-				[owner, frequency, period, notes, benefit]
-			);
+			const inserted = await db.query(insert_reflections, [
+				owner,
+				frequency,
+				period,
+				notes,
+				benefit
+			]);
 			if (!inserted.rowCount) {
-				await db.query(
-					'UPDATE reflections SET notes=$4 WHERE user_id=$1 AND frequency=$2 AND period_start=$3',
-					[owner, frequency, period, notes]
-				);
+				await db.query(update_reflections_3, [owner, frequency, period, notes]);
 			} else if (!paid) {
-				await db.query(
-					`INSERT INTO earned_ai_access(user_id,reason,expires_at)
-					 SELECT $1,$2,greatest(now(),$3::timestamptz,max(expires_at)) + $4 * interval '1 day'
-					 FROM earned_ai_access WHERE user_id=$1`,
-					[owner, frequency + ':' + period, trialEnd(created_at), days[frequency]]
-				);
+				await db.query(insert_earned_ai_access, [
+					owner,
+					frequency + ':' + period,
+					trialEnd(created_at),
+					days[frequency]
+				]);
 			}
 			await db.query('COMMIT');
 			const access = await aiAccess(owner);

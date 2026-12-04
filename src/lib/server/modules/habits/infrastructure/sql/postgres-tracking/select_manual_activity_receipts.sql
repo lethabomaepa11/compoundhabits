@@ -1,0 +1,1 @@
+SELECT fingerprint,activity_id FROM manual_activity_receipts WHERE user_id=$1 AND request_id=$2 FOR UPDATE

@@ -1,3 +1,10 @@
+import select_entries from './sql/postgres-confirmation/select_entries.sql?raw';
+import select_habit_systems from './sql/postgres-confirmation/select_habit_systems.sql?raw';
+import select_habits from './sql/postgres-confirmation/select_habits.sql?raw';
+import insert_habit_systems from './sql/postgres-confirmation/insert_habit_systems.sql?raw';
+import insert_habits from './sql/postgres-confirmation/insert_habits.sql?raw';
+import insert_activities from './sql/postgres-confirmation/insert_activities.sql?raw';
+import update_entries from './sql/postgres-confirmation/update_entries.sql?raw';
 import type { Pool, PoolClient } from 'pg';
 import type {
 	ConfirmationResult,
@@ -14,44 +21,37 @@ class PostgresReviewedEntries implements ReviewedEntryRepository {
 	async lock(entryId: string) {
 		const result = await this.db.query<
 			NonNullable<Awaited<ReturnType<ReviewedEntryRepository['lock']>>>
-		>('SELECT id,text,proposal,status,result FROM entries WHERE id=$1 AND user_id=$2 FOR UPDATE', [
-			entryId,
-			this.ownerId
-		]);
+		>(select_entries, [entryId, this.ownerId]);
 		return result.rows[0] ?? null;
 	}
 
 	async ownsSystem(id: string) {
-		const result = await this.db.query('SELECT 1 FROM habit_systems WHERE id=$1 AND user_id=$2', [
-			id,
-			this.ownerId
-		]);
+		const result = await this.db.query(select_habit_systems, [id, this.ownerId]);
 		return result.rowCount === 1;
 	}
 
 	async ownsHabit(id: string) {
-		const result = await this.db.query('SELECT 1 FROM habits WHERE id=$1 AND user_id=$2', [
-			id,
-			this.ownerId
-		]);
+		const result = await this.db.query(select_habits, [id, this.ownerId]);
 		return result.rowCount === 1;
 	}
 
 	async saveSystem(name: string, description: string, category: string) {
-		const result = await this.db.query(
-			`INSERT INTO habit_systems(user_id,name,description,category) VALUES ($1,$2,$3,$4)
-			ON CONFLICT (user_id, lower(name)) DO UPDATE SET name=habit_systems.name RETURNING *`,
-			[this.ownerId, name, description, category]
-		);
+		const result = await this.db.query(insert_habit_systems, [
+			this.ownerId,
+			name,
+			description,
+			category
+		]);
 		return result.rows[0];
 	}
 
 	async saveHabit(name: string, description: string, systemId: string | null) {
-		const result = await this.db.query<{ id: string }>(
-			`INSERT INTO habits(user_id,system_id,name,description) VALUES ($1,$2,$3,$4)
-			ON CONFLICT (user_id, lower(name)) DO UPDATE SET name=habits.name RETURNING *`,
-			[this.ownerId, systemId, name, description]
-		);
+		const result = await this.db.query<{ id: string }>(insert_habits, [
+			this.ownerId,
+			systemId,
+			name,
+			description
+		]);
 		return result.rows[0];
 	}
 
@@ -63,19 +63,20 @@ class PostgresReviewedEntries implements ReviewedEntryRepository {
 		quantity: number | null,
 		unit: string | null
 	) {
-		const result = await this.db.query(
-			`INSERT INTO activities(user_id,habit_id,entry_id,text,occurred_on,quantity,unit)
-			VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *, occurred_on::text`,
-			[this.ownerId, habitId, entryId, text, date, quantity, unit]
-		);
+		const result = await this.db.query(insert_activities, [
+			this.ownerId,
+			habitId,
+			entryId,
+			text,
+			date,
+			quantity,
+			unit
+		]);
 		return result.rows[0];
 	}
 
 	async complete(entryId: string, result: ConfirmationResult) {
-		await this.db.query(
-			"UPDATE entries SET status='committed', result=$1 WHERE id=$2 AND user_id=$3",
-			[JSON.stringify(result), entryId, this.ownerId]
-		);
+		await this.db.query(update_entries, [JSON.stringify(result), entryId, this.ownerId]);
 	}
 }
 

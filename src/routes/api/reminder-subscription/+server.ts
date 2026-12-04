@@ -1,3 +1,5 @@
+import insert_reminder_push_subscriptions from './sql/server/insert_reminder_push_subscriptions.sql?raw';
+import delete_reminder_push_subscriptions from './sql/server/delete_reminder_push_subscriptions.sql?raw';
 import { error, json, type RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
 import { env } from '#lib/server/env.js';
@@ -50,11 +52,13 @@ export const POST: RequestHandler = async (event) => {
 	} catch {
 		error(400, 'Choose a valid time zone.');
 	}
-	await getDB().query(
-		`INSERT INTO reminder_push_subscriptions(endpoint,user_id,p256dh,auth,time_zone) VALUES ($1,$2,$3,$4,$5)
-		 ON CONFLICT(endpoint) DO UPDATE SET user_id=excluded.user_id,p256dh=excluded.p256dh,auth=excluded.auth,time_zone=excluded.time_zone`,
-		[input.endpoint, user.id, input.keys.p256dh, input.keys.auth, input.timeZone]
-	);
+	await getDB().query(insert_reminder_push_subscriptions, [
+		input.endpoint,
+		user.id,
+		input.keys.p256dh,
+		input.keys.auth,
+		input.timeZone
+	]);
 	return json({ success: true });
 };
 
@@ -62,9 +66,6 @@ export const DELETE: RequestHandler = async (event) => {
 	const user = requireUser(event);
 	requireSameOrigin(event);
 	const input = await readBody(event.request, z.strictObject({ endpoint }));
-	await getDB().query('DELETE FROM reminder_push_subscriptions WHERE endpoint=$1 AND user_id=$2', [
-		input.endpoint,
-		user.id
-	]);
+	await getDB().query(delete_reminder_push_subscriptions, [input.endpoint, user.id]);
 	return json({ success: true });
 };

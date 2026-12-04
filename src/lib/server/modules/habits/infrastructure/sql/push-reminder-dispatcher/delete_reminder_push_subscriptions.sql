@@ -1,0 +1,1 @@
+DELETE FROM reminder_push_subscriptions WHERE endpoint=$1

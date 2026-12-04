@@ -1,3 +1,7 @@
+import select_habits from './sql/server/select_habits.sql?raw';
+import insert_interpretation_limits from './sql/server/insert_interpretation_limits.sql?raw';
+import delete_capture_usage from './sql/server/delete_capture_usage.sql?raw';
+import insert_habit_systems from './sql/server/insert_habit_systems.sql?raw';
 import { moveHabits } from '#lib/server/modules/habits/infrastructure/postgres-membership.js';
 import { error, json, type RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
@@ -37,18 +41,11 @@ export const POST: RequestHandler = async (event) => {
 	if (input.action === 'suggest') {
 		if (!(await aiAccess(user.id)).active) error(403, 'Your AI access has ended.');
 		const owned = await db.query<{ id: string; name: string; system_id: string | null }>(
-			'SELECT id,name,system_id FROM habits WHERE user_id=$1 ORDER BY created_at DESC LIMIT 100',
+			select_habits,
 			[user.id]
 		);
 		if (owned.rows.length < 2) return json({ suggestion: null });
-		const usage = await db.query<{ attempts: number }>(
-			`INSERT INTO interpretation_limits(user_id) VALUES ($1)
-			 ON CONFLICT (user_id) DO UPDATE SET
-			 attempts=CASE WHEN interpretation_limits.window_started<now()-interval '1 minute' THEN 1 ELSE interpretation_limits.attempts+1 END,
-			 window_started=CASE WHEN interpretation_limits.window_started<now()-interval '1 minute' THEN now() ELSE interpretation_limits.window_started END
-			 RETURNING attempts`,
-			[user.id]
-		);
+		const usage = await db.query<{ attempts: number }>(insert_interpretation_limits, [user.id]);
 		if (usage.rows[0].attempts > 10) error(429, 'Please wait a minute before trying again.');
 		const requestId = crypto.randomUUID();
 		await reserveCapture(user.id, requestId);
@@ -89,10 +86,7 @@ export const POST: RequestHandler = async (event) => {
 				}
 			});
 		} catch {
-			await db.query('DELETE FROM capture_usage WHERE user_id=$1 AND request_id=$2', [
-				user.id,
-				requestId
-			]);
+			await db.query(delete_capture_usage, [user.id, requestId]);
 			error(502, 'Could not suggest a system right now.');
 		}
 	}
@@ -100,11 +94,7 @@ export const POST: RequestHandler = async (event) => {
 	const client = await db.connect();
 	try {
 		await client.query('BEGIN');
-		const system = await client.query<{ id: string }>(
-			`INSERT INTO habit_systems(user_id,name) VALUES ($1,$2)
-			 ON CONFLICT(user_id,lower(name)) DO NOTHING RETURNING id`,
-			[user.id, input.name]
-		);
+		const system = await client.query<{ id: string }>(insert_habit_systems, [user.id, input.name]);
 		const id = system.rows[0]?.id;
 		if (!id) error(409, 'A system with that name exists. Choose a different name.');
 		if (!(await moveHabits(client, user.id, input.habits, id)))

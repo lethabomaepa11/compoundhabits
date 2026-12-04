@@ -1,0 +1,1 @@
+INSERT INTO reflections(user_id,frequency,period_start,notes,benefit) VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING

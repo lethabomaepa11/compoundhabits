@@ -1,0 +1,1 @@
+SELECT user_id FROM billing_accounts WHERE customer_code=$1

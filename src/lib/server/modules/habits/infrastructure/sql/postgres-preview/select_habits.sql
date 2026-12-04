@@ -1,0 +1,2 @@
+SELECT id, name, description, system_id FROM habits WHERE user_id=$1
+      ORDER BY ts_rank(to_tsvector('english', name || ' ' || description), plainto_tsquery('english', $2)) DESC, created_at DESC LIMIT 100

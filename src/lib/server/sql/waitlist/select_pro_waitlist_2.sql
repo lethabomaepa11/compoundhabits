@@ -1,0 +1,1 @@
+SELECT count(*)::int AS total,count(*) FILTER (WHERE joined_at>=now()-interval '7 days')::int AS recent FROM pro_waitlist

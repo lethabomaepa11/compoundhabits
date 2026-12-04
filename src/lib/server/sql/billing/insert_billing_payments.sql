@@ -1,0 +1,1 @@
+INSERT INTO billing_payments(reference,user_id,paid_at,period_end) VALUES ($1,$2,$3,$4) ON CONFLICT(reference) DO NOTHING

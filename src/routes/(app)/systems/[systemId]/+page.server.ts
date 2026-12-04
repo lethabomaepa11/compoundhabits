@@ -1,3 +1,4 @@
+import select_habit_systems from './sql/page.server/select_habit_systems.sql?raw';
 import { error, redirect } from '@sveltejs/kit';
 import { z } from 'zod';
 import { getDB } from '#lib/server/db.js';
@@ -7,10 +8,10 @@ export const load: PageServerLoad = async ({ locals, params, depends }) => {
 	if (!locals.user) redirect(303, '/login');
 	if (!z.uuid().safeParse(params.systemId).success) error(404, 'System not found.');
 	depends('app:habits');
-	const system = await getDB().query<HabitSystem>(
-		'SELECT id,name,description,category FROM habit_systems WHERE id=$1 AND user_id=$2',
-		[params.systemId, locals.user.id]
-	);
+	const system = await getDB().query<HabitSystem>(select_habit_systems, [
+		params.systemId,
+		locals.user.id
+	]);
 	if (!system.rows[0]) error(404, 'System not found.');
 	return { system: system.rows[0] };
 };

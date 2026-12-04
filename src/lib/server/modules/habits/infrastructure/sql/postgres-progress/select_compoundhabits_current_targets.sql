@@ -1,0 +1,1 @@
+SELECT * FROM compoundhabits_current_targets($1,$2)

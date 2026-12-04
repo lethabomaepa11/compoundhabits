@@ -1,0 +1,1 @@
+UPDATE activities SET reversed_at=COALESCE(reversed_at,now()) WHERE user_id=$1 AND id=$2 AND source='manual'

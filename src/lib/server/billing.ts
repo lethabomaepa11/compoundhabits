@@ -1,3 +1,16 @@
+import select_billing_payments from './sql/billing/select_billing_payments.sql?raw';
+import select_database from './sql/billing/select_database.sql?raw';
+import select_capture_usage from './sql/billing/select_capture_usage.sql?raw';
+import insert_capture_usage from './sql/billing/insert_capture_usage.sql?raw';
+import select_database_2 from './sql/billing/select_database_2.sql?raw';
+import select_billing_checkouts from './sql/billing/select_billing_checkouts.sql?raw';
+import insert_billing_checkouts from './sql/billing/insert_billing_checkouts.sql?raw';
+import update_billing_checkouts from './sql/billing/update_billing_checkouts.sql?raw';
+import select_billing_checkouts_2 from './sql/billing/select_billing_checkouts_2.sql?raw';
+import select_billing_accounts from './sql/billing/select_billing_accounts.sql?raw';
+import insert_billing_accounts from './sql/billing/insert_billing_accounts.sql?raw';
+import insert_billing_payments from './sql/billing/insert_billing_payments.sql?raw';
+import update_billing_accounts from './sql/billing/update_billing_accounts.sql?raw';
 import { randomUUID } from 'node:crypto';
 import { error } from '@sveltejs/kit';
 import { z } from 'zod';
@@ -45,14 +58,7 @@ export async function billingStatus(userId: string, db: Pick<Pool, 'query'> = ge
 		status: string | null;
 		subscription_code: string | null;
 		used: number;
-	}>(
-		`
- SELECT (SELECT max(period_end) FROM billing_payments WHERE user_id=$1 AND NOT voided) AS paid_until,
- (SELECT status FROM billing_accounts WHERE user_id=$1) AS status,
- (SELECT subscription_code FROM billing_accounts WHERE user_id=$1) AS subscription_code,
- (SELECT count(*)::int FROM capture_usage WHERE user_id=$1 AND created_at >= date_trunc('month',now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') AS used`,
-		[userId]
-	);
+	}>(select_billing_payments, [userId]);
 	const row = result.rows[0];
 	const pro = !!row.paid_until && row.paid_until.getTime() > Date.now();
 	return {
@@ -72,11 +78,8 @@ export async function reserveCapture(userId: string, requestId: string) {
 	const client = await getDB().connect();
 	try {
 		await client.query('BEGIN');
-		await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`capture:${userId}`]);
-		const existing = await client.query(
-			'SELECT 1 FROM capture_usage WHERE user_id=$1 AND request_id=$2',
-			[userId, requestId]
-		);
+		await client.query(select_database, [`capture:${userId}`]);
+		const existing = await client.query(select_capture_usage, [userId, requestId]);
 		if (!existing.rowCount) {
 			const state = await billingStatus(userId, client);
 			if (state.used >= state.limit)
@@ -84,10 +87,7 @@ export async function reserveCapture(userId: string, requestId: string) {
 					429,
 					'You have reached your monthly capture allowance. Your journal and existing conversations remain available.'
 				);
-			await client.query('INSERT INTO capture_usage(user_id,request_id) VALUES ($1,$2)', [
-				userId,
-				requestId
-			]);
+			await client.query(insert_capture_usage, [userId, requestId]);
 		}
 		await client.query('COMMIT');
 	} catch (cause) {
@@ -116,26 +116,22 @@ export async function checkout(user: { id: string; email: string }) {
 	const client = await getDB().connect();
 	try {
 		await client.query('BEGIN');
-		await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`billing:${user.id}`]);
+		await client.query(select_database_2, [`billing:${user.id}`]);
 		const state = await billingStatus(user.id, client);
 		if (
 			state.pro ||
 			(state.canManage && !['cancelled', 'complete', 'non-renewing'].includes(state.status))
 		)
 			error(409, 'Manage your current subscription before starting another.');
-		const pending = await client.query<{ checkout_url: string | null }>(
-			"SELECT checkout_url FROM billing_checkouts WHERE user_id=$1 AND created_at > now()-interval '24 hours' ORDER BY created_at DESC LIMIT 1",
-			[user.id]
-		);
+		const pending = await client.query<{ checkout_url: string | null }>(select_billing_checkouts, [
+			user.id
+		]);
 		if (pending.rows[0]?.checkout_url) {
 			await client.query('COMMIT');
 			return hostedUrl(pending.rows[0].checkout_url);
 		}
 		const reference = `ch-${randomUUID()}`;
-		await client.query(
-			'INSERT INTO billing_checkouts(reference,user_id,email,plan_code) VALUES ($1,$2,$3,$4)',
-			[reference, user.id, user.email, plan.plan_code]
-		);
+		await client.query(insert_billing_checkouts, [reference, user.id, user.email, plan.plan_code]);
 		const result = z.object({ authorization_url: z.string() }).parse(
 			await paystack('/transaction/initialize', {
 				email: user.email,
@@ -149,10 +145,7 @@ export async function checkout(user: { id: string; email: string }) {
 			})
 		);
 		const url = hostedUrl(result.authorization_url);
-		await client.query('UPDATE billing_checkouts SET checkout_url=$1 WHERE reference=$2', [
-			url,
-			reference
-		]);
+		await client.query(update_billing_checkouts, [url, reference]);
 		await client.query('COMMIT');
 		return url;
 	} catch (cause) {
@@ -190,15 +183,14 @@ export async function verifyPayment(reference: string, owner?: string) {
 	)
 		error(422, 'This payment is not a confirmed CompoundHabits subscription.');
 	const initial = await getDB().query<{ user_id: string; email: string; plan_code: string }>(
-		'SELECT user_id,email,plan_code FROM billing_checkouts WHERE reference=$1',
+		select_billing_checkouts_2,
 		[reference]
 	);
 	const account = initial.rows[0];
 	const recurring = !account
-		? await getDB().query<{ user_id: string }>(
-				'SELECT user_id FROM billing_accounts WHERE customer_code=$1',
-				[data.customer.customer_code]
-			)
+		? await getDB().query<{ user_id: string }>(select_billing_accounts, [
+				data.customer.customer_code
+			])
 		: null;
 	const userId = account?.user_id || recurring?.rows[0]?.user_id;
 	if (
@@ -215,14 +207,8 @@ export async function verifyPayment(reference: string, owner?: string) {
 	const client = await getDB().connect();
 	try {
 		await client.query('BEGIN');
-		await client.query(
-			'INSERT INTO billing_accounts(user_id,customer_code) VALUES($1,$2) ON CONFLICT(user_id) DO UPDATE SET customer_code=EXCLUDED.customer_code,updated_at=now()',
-			[userId, data.customer.customer_code]
-		);
-		await client.query(
-			'INSERT INTO billing_payments(reference,user_id,paid_at,period_end) VALUES ($1,$2,$3,$4) ON CONFLICT(reference) DO NOTHING',
-			[reference, userId, paidAt, nextMonth(paidAt)]
-		);
+		await client.query(insert_billing_accounts, [userId, data.customer.customer_code]);
+		await client.query(insert_billing_payments, [reference, userId, paidAt, nextMonth(paidAt)]);
 		await client.query('COMMIT');
 	} catch (cause) {
 		await client.query('ROLLBACK');
@@ -245,9 +231,10 @@ export async function syncSubscription(code: string) {
 		subscription.subscription_code !== code
 	)
 		return;
-	const updated = await getDB().query(
-		'UPDATE billing_accounts SET subscription_code=$1,status=$2,updated_at=now() WHERE customer_code=$3',
-		[code, subscription.status, subscription.customer.customer_code]
-	);
+	const updated = await getDB().query(update_billing_accounts, [
+		code,
+		subscription.status,
+		subscription.customer.customer_code
+	]);
 	if (!updated.rowCount) error(503, 'Waiting for the initial verified payment. Retry this event.');
 }

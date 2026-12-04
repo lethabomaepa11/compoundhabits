@@ -1,0 +1,1 @@
+INSERT INTO pro_waitlist(user_id,monthly_price_cents) VALUES($1,4900) ON CONFLICT(user_id) DO NOTHING

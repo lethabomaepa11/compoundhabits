@@ -1,191 +1,12 @@
 <script lang="ts">
-	import { invalidate } from '$app/navigation';
-	import { dateKey } from '#lib/progress.js';
-	let {
-		habits,
-		fixedHabit,
-		targets = [],
-		ai = false,
-		reminders = []
-	}: {
-		habits: { id: string; name: string; aliases?: string[] }[];
-		fixedHabit?: string;
-		ai?: boolean;
-		reminders?: { habit_id: string; scheduled_on: string; due: boolean }[];
-		targets?: {
-			habit_id: string;
-			frequency: string;
-			occurrences: number;
-			completed: number;
-			streak: number;
-			points: number;
-		}[];
-	} = $props();
-	let selection = $state('');
-	let search = $state('');
-	const matching = $derived(
-		habits.filter((item) =>
-			[item.name, ...(item.aliases ?? [])].some((value) =>
-				value.toLowerCase().includes(search.trim().toLowerCase())
-			)
-		)
-	);
-	function matchHabit(value: string) {
-		search = value;
-		const key = value.trim().toLowerCase();
-		const exact = habits.filter((item) =>
-			[item.name, ...(item.aliases ?? [])].some((name) => name.toLowerCase() === key)
-		);
-		selection = exact.length === 1 ? exact[0].id : '';
-		if (key && exact.length === 0) name = value;
-	}
-	const habitId = $derived(fixedHabit || selection);
-	let name = $state('');
-	let note = $state('');
-	let occurrences = $state(3);
-	let frequency = $state<'week' | 'month'>('week');
-	let date = $state('');
-	let busy = $state(false);
-	let error = $state('');
-	let saved = $state('');
-	let requestId = $state('');
-	let completionKey = $state('');
-	let smallerAction = $state('');
-	const currentTarget = $derived(targets.find((target) => target.habit_id === fixedHabit));
-	let nextTarget = $derived(
-		(currentTarget?.occurrences ?? 1) +
-			Math.max(1, Math.round((currentTarget?.occurrences ?? 1) * 0.2))
-	);
-	let targetMessage = $state('');
-
-	async function saveNextTarget() {
-		if (!currentTarget || busy) return;
-		busy = true;
-		targetMessage = '';
-		try {
-			const response = await fetch('/api/tracking', {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({
-					action: 'next-target',
-					habitId: fixedHabit,
-					timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-					target: { occurrences: nextTarget, frequency: currentTarget.frequency }
-				})
-			});
-			const result = await response.json();
-			if (!response.ok) throw new Error(result.message ?? 'Could not update the target.');
-			targetMessage = 'New target saved for next ' + currentTarget.frequency + '.';
-		} catch (cause) {
-			targetMessage = cause instanceof Error ? cause.message : 'Could not update the target.';
-		} finally {
-			busy = false;
-		}
-	}
-
-	async function coach() {
-		if (busy) return;
-		busy = true;
-		error = '';
-		try {
-			const response = await fetch('/api/habit-coaching', {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ goal: name })
-			});
-			const result = await response.json();
-			if (!response.ok) throw new Error(result.message || 'Could not suggest an action.');
-			name = result.action;
-			smallerAction = result.smallerAction;
-		} catch (cause) {
-			error = cause instanceof Error ? cause.message : 'Could not suggest an action.';
-		} finally {
-			busy = false;
-		}
-	}
-	async function updateReminder(action: 'skip' | 'snooze', habitId: string, date: string) {
-		if (busy) return;
-		busy = true;
-		error = '';
-		try {
-			const response = await fetch('/api/reminders', {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ action, habitId, date })
-			});
-			if (!response.ok) throw new Error('Could not update this reminder.');
-			await invalidate('app:habits');
-		} catch (cause) {
-			error = cause instanceof Error ? cause.message : 'Could not update this reminder.';
-		} finally {
-			busy = false;
-		}
-	}
-
-	async function send(
-		action: 'create' | 'record' | 'undo' | 'set-target',
-		quickId?: string,
-		reminderDate?: string
-	) {
-		if (busy) return;
-		busy = true;
-		error = '';
-		const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-		const today = dateKey(new Date(), timeZone);
-		const habit =
-			action === 'create' || !(quickId || habitId)
-				? { name, target: { occurrences, frequency } }
-				: { id: quickId || habitId };
-		const draft = {
-			date: reminderDate || (quickId ? today : date || today),
-			habit,
-			note: quickId ? '' : note,
-			reminder: !!reminderDate
-		};
-		const key = JSON.stringify(draft);
-		if (key !== completionKey || !requestId) {
-			completionKey = key;
-			requestId = crypto.randomUUID();
-		}
-		const payload =
-			action === 'undo'
-				? { action, id: saved }
-				: action === 'set-target'
-					? { action, habitId, timeZone, target: { occurrences, frequency } }
-					: action === 'create'
-						? { action, timeZone, habit }
-						: { action, timeZone, requestId, ...draft };
-		try {
-			const response = await fetch('/api/tracking', {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify(payload)
-			});
-			const result = await response.json();
-			if (!response.ok) throw new Error(result.message || 'Could not save. Try again.');
-			if (action === 'record') {
-				saved = result.id;
-				requestId = '';
-			}
-			if (action === 'undo') saved = '';
-			if (action === 'create') selection = result.id;
-			await invalidate('app:habits');
-		} catch (cause) {
-			error = cause instanceof Error ? cause.message : 'Could not save. Try again.';
-		} finally {
-			busy = false;
-		}
-	}
+	import { createHabitsState, type ManualTrackingProps } from '#lib/states/habits.state.svelte.js';
+	let props: ManualTrackingProps = $props();
+	const state = createHabitsState(() => props);
 </script>
 
 <section id="manual-tracking" class="panel" aria-label="Manual tracking">
 	<h2 class="serif">Log a completion</h2>
-	{#each habits.filter((habit) => !fixedHabit || habit.id === fixedHabit) as habit (habit.id)}
-		{@const target = targets.find((item) => item.habit_id === habit.id)}
-		{@const due = reminders.find(
-			(item) =>
-				item.habit_id === habit.id && item.due && (!target || target.completed < target.occurrences)
-		)}
+	{#each state.rows as { habit, target, due, label } (habit.id)}
 		<div class="system-row">
 			<span
 				>{habit.name}{#if target}
@@ -194,125 +15,128 @@
 			>
 			<button
 				class="btn secondary small"
-				disabled={busy || !!saved}
-				aria-label={'Record ' + habit.name + ' as done today'}
-				onclick={() => send('record', habit.id, due?.scheduled_on)}>Done</button
+				disabled={!state.canRecord}
+				aria-label={label}
+				onclick={() => state.send('record', habit.id, due?.scheduled_on)}>Done</button
 			>
 			{#if due}
 				<button
 					class="btn secondary small"
-					disabled={busy}
-					onclick={() => updateReminder('snooze', habit.id, due.scheduled_on)}>Snooze</button
+					disabled={state.busy}
+					onclick={() => state.updateReminder('snooze', habit.id, due.scheduled_on)}>Snooze</button
 				>
 				<button
 					class="btn secondary small"
-					disabled={busy}
-					onclick={() => updateReminder('skip', habit.id, due.scheduled_on)}>Skip</button
+					disabled={state.busy}
+					onclick={() => state.updateReminder('skip', habit.id, due.scheduled_on)}>Skip</button
 				>
 			{/if}
 		</div>
 	{/each}
-	{#if fixedHabit && !targets.some((target) => target.habit_id === fixedHabit)}
+	{#if state.fixedHabit && !state.currentTarget}
 		<label class="form-field"
-			>Target occurrences <input type="number" min="1" bind:value={occurrences} /></label
+			>Target occurrences <input type="number" min="1" bind:value={state.occurrences} /></label
 		>
 		<label class="form-field"
 			>Period
-			<select bind:value={frequency}
+			<select bind:value={state.frequency}
 				><option value="week">Per week</option><option value="month">Per month</option></select
 			>
 		</label>
 		<button
 			class="btn secondary small"
-			disabled={busy || !occurrences}
-			onclick={() => send('set-target')}>Set target</button
+			disabled={state.busy || !state.occurrences}
+			onclick={() => state.send('set-target')}>Set target</button
 		>
 	{/if}
-	{#if currentTarget}
-		<p>{currentTarget.points} reward points</p>
+	{#if state.currentTarget}
+		<p>{state.currentTarget.points} reward points</p>
 		<details>
-			<summary>Adjust next {currentTarget.frequency}'s target</summary>
+			<summary>Adjust next {state.currentTarget.frequency}'s target</summary>
 			<label class="form-field"
-				>Occurrences <input type="number" min="1" bind:value={nextTarget} /></label
+				>Occurrences <input type="number" min="1" bind:value={state.nextTarget} /></label
 			>
-			<button class="btn secondary small" disabled={busy || !nextTarget} onclick={saveNextTarget}
-				>Save next target</button
+			<button
+				class="btn secondary small"
+				disabled={state.busy || !state.nextTarget}
+				onclick={state.saveNextTarget}>Save next target</button
 			>
-			<p role="status">{targetMessage}</p>
+			<p role="status">{state.targetMessage}</p>
 		</details>
 	{/if}
-	<form
-		onsubmit={(event) => {
-			event.preventDefault();
-			void send('record');
-		}}
-	>
-		{#if !fixedHabit}
+	<form onsubmit={state.submit}>
+		{#if !state.fixedHabit}
 			<label class="form-field"
 				>Find a habit
 				<input
-					value={search}
-					oninput={(event) => matchHabit(event.currentTarget.value)}
+					value={state.search}
+					oninput={(event) => state.matchHabit(event.currentTarget.value)}
 					maxlength="120"
 				/>
 			</label>
 			<label class="form-field"
 				>Habit
-				<select bind:value={selection}>
+				<select bind:value={state.selection}>
 					<option value="">New habit</option>
-					{#each matching as habit (habit.id)}
+					{#each state.matching as habit (habit.id)}
 						<option value={habit.id}>{habit.name}</option>
 					{/each}
 				</select>
 			</label>
-		{/if}{#if !habitId}
+		{/if}{#if !state.habitId}
 			<label class="form-field"
-				>Habit name <input required bind:value={name} maxlength="120" /></label
+				>Habit name <input required bind:value={state.name} maxlength="120" /></label
 			>
-			{#if ai}
+			{#if state.ai}
 				<button
 					class="btn secondary small"
 					type="button"
-					disabled={busy || name.trim().length < 4}
-					onclick={coach}>Suggest a small action with AI</button
+					disabled={!state.canCoach}
+					onclick={state.coach}>Suggest a small action with AI</button
 				>
-				{#if smallerAction}<button
+				{#if state.smallerAction}<button
 						class="btn secondary small"
 						type="button"
-						onclick={() => {
-							name = smallerAction;
-							smallerAction = '';
-						}}>Use smaller step · {smallerAction}</button
+						onclick={state.useSmallerAction}>Use smaller step · {state.smallerAction}</button
 					>{/if}
 			{/if}
 			<label class="form-field"
-				>How many times? <input type="number" min="1" required bind:value={occurrences} /></label
+				>How many times? <input
+					type="number"
+					min="1"
+					required
+					bind:value={state.occurrences}
+				/></label
 			>
 			<label class="form-field"
 				>Period
-				<select bind:value={frequency}
+				<select bind:value={state.frequency}
 					><option value="week">Per week</option><option value="month">Per month</option></select
 				>
 			</label>
 			<button
 				class="btn secondary small"
 				type="button"
-				disabled={busy || !name.trim() || !occurrences}
-				onclick={() => send('create')}>Create habit</button
+				disabled={!state.canCreate}
+				onclick={() => state.send('create')}>Create habit</button
 			>
 		{/if}
-		<label class="form-field">Note (optional) <input bind:value={note} maxlength="2000" /></label>
 		<label class="form-field"
-			>Date (defaults to today) <input type="date" bind:value={date} /></label
+			>Note (optional) <input bind:value={state.note} maxlength="2000" /></label
 		>
-		<button class="btn small" disabled={busy || !!saved}>Save completion</button>
+		<label class="form-field"
+			>Date (defaults to today) <input type="date" bind:value={state.date} /></label
+		>
+		<button class="btn small" disabled={!state.canRecord}>Save completion</button>
 	</form>
-	{#if saved}
+	{#if state.saved}
 		<p role="status">Completion saved.</p>
-		<button class="btn secondary small" disabled={busy} onclick={() => send('undo')}>Undo</button>
-		<button class="btn secondary small" disabled={busy} onclick={() => (saved = '')}
+		<button class="btn secondary small" disabled={state.busy} onclick={() => state.send('undo')}
+			>Undo</button
+		>
+		<button class="btn secondary small" disabled={state.busy} onclick={state.addAnother}
 			>Add another</button
 		>
 	{/if}
-	{#if error}<p role="alert">{error}</p>{/if}
+	{#if state.error}<p role="alert">{state.error}</p>{/if}
 </section>

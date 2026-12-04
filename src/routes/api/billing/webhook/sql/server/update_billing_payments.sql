@@ -1,0 +1,1 @@
+UPDATE billing_payments SET voided=true WHERE reference=$1

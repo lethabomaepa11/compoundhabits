@@ -1,3 +1,12 @@
+import insert_habits from './sql/postgres-tracking/insert_habits.sql?raw';
+import insert_habit_targets from './sql/postgres-tracking/insert_habit_targets.sql?raw';
+import insert_manual_activity_receipts from './sql/postgres-tracking/insert_manual_activity_receipts.sql?raw';
+import select_manual_activity_receipts from './sql/postgres-tracking/select_manual_activity_receipts.sql?raw';
+import insert_reminder_occurrences from './sql/postgres-tracking/insert_reminder_occurrences.sql?raw';
+import insert_activities from './sql/postgres-tracking/insert_activities.sql?raw';
+import update_reminder_occurrences from './sql/postgres-tracking/update_reminder_occurrences.sql?raw';
+import update_manual_activity_receipts from './sql/postgres-tracking/update_manual_activity_receipts.sql?raw';
+import update_activities from './sql/postgres-tracking/update_activities.sql?raw';
 import type { Pool, PoolClient } from 'pg';
 import {
 	TrackingError,
@@ -28,18 +37,17 @@ export class PostgresTracking implements TrackingRepository {
 	}
 
 	private async createHabit(db: PoolClient, name: string, target: HabitTarget, date: string) {
-		const result = await db.query<{ id: string }>(
-			`INSERT INTO habits(user_id,name) VALUES ($1,$2)
-			ON CONFLICT (user_id,lower(name)) DO NOTHING RETURNING id`,
-			[this.ownerId, name]
-		);
+		const result = await db.query<{ id: string }>(insert_habits, [this.ownerId, name]);
 		const habit = result.rows[0];
 		if (!habit)
 			throw new TrackingError(409, 'A habit with that name already exists. Choose it from Habits.');
-		await db.query(
-			'INSERT INTO habit_targets(user_id,habit_id,effective_on,frequency,occurrences) VALUES ($1,$2,$3,$4,$5)',
-			[this.ownerId, habit.id, date, target.frequency, target.occurrences]
-		);
+		await db.query(insert_habit_targets, [
+			this.ownerId,
+			habit.id,
+			date,
+			target.frequency,
+			target.occurrences
+		]);
 		return habit.id;
 	}
 
@@ -55,12 +63,13 @@ export class PostgresTracking implements TrackingRepository {
 				command.habit,
 				!!command.reminder
 			]);
-			await db.query(
-				'INSERT INTO manual_activity_receipts(user_id,request_id,fingerprint) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING',
-				[this.ownerId, command.requestId, fingerprint]
-			);
+			await db.query(insert_manual_activity_receipts, [
+				this.ownerId,
+				command.requestId,
+				fingerprint
+			]);
 			const receipt = await db.query<{ fingerprint: string; activity_id: string | null }>(
-				'SELECT fingerprint,activity_id FROM manual_activity_receipts WHERE user_id=$1 AND request_id=$2 FOR UPDATE',
+				select_manual_activity_receipts,
 				[this.ownerId, command.requestId]
 			);
 			if (receipt.rows[0].fingerprint !== fingerprint)
@@ -72,44 +81,32 @@ export class PostgresTracking implements TrackingRepository {
 					? command.habit.id
 					: await this.createHabit(db, command.habit.name, command.habit.target, command.date);
 			if (command.reminder) {
-				const closed = await db.query(
-					`INSERT INTO reminder_occurrences(user_id,habit_id,scheduled_on,closed_at)
-					SELECT user_id,habit_id,$3,now() FROM habit_reminders
-					WHERE user_id=$1 AND habit_id=$2 AND extract(isodow FROM $3::date)=ANY(weekdays)
-					ON CONFLICT(habit_id,user_id,scheduled_on) DO UPDATE SET closed_at=excluded.closed_at
-					WHERE reminder_occurrences.closed_at IS NULL`,
-					[this.ownerId, habitId, command.date]
-				);
+				const closed = await db.query(insert_reminder_occurrences, [
+					this.ownerId,
+					habitId,
+					command.date
+				]);
 				if (!closed.rowCount)
 					throw new TrackingError(409, 'This reminder is already closed or unavailable.');
 			}
-			const saved = await db.query<{ id: string }>(
-				`INSERT INTO activities(user_id,habit_id,text,occurred_on,source)
-				 SELECT user_id,id,COALESCE(NULLIF($3,''),name),$4,'manual'
-				 FROM habits WHERE user_id=$1 AND id=$2 RETURNING id`,
-				[this.ownerId, habitId, command.note, command.date]
-			);
+			const saved = await db.query<{ id: string }>(insert_activities, [
+				this.ownerId,
+				habitId,
+				command.note,
+				command.date
+			]);
 			if (!saved.rows[0]) throw new TrackingError(404, 'Habit not found.');
 			const id = saved.rows[0].id;
 			if (command.reminder) {
-				await db.query(
-					'UPDATE reminder_occurrences SET activity_id=$4 WHERE user_id=$1 AND habit_id=$2 AND scheduled_on=$3',
-					[this.ownerId, habitId, command.date, id]
-				);
+				await db.query(update_reminder_occurrences, [this.ownerId, habitId, command.date, id]);
 			}
-			await db.query(
-				'UPDATE manual_activity_receipts SET activity_id=$3 WHERE user_id=$1 AND request_id=$2',
-				[this.ownerId, command.requestId, id]
-			);
+			await db.query(update_manual_activity_receipts, [this.ownerId, command.requestId, id]);
 			return id;
 		});
 	}
 
 	async undo(id: string) {
-		const result = await this.pool.query(
-			"UPDATE activities SET reversed_at=COALESCE(reversed_at,now()) WHERE user_id=$1 AND id=$2 AND source='manual'",
-			[this.ownerId, id]
-		);
+		const result = await this.pool.query(update_activities, [this.ownerId, id]);
 		if (!result.rowCount) throw new TrackingError(404, 'Completion not found.');
 	}
 }

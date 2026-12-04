@@ -1,3 +1,5 @@
+import with_habit_targets from './sql/server/with_habit_targets.sql?raw';
+import insert_habit_targets from './sql/server/insert_habit_targets.sql?raw';
 import { error, json, type RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
 import { getDB } from '#lib/server/db.js';
@@ -53,31 +55,25 @@ export const POST: RequestHandler = async (event) => {
 		event.cookies.set('habit-time-zone', input.timeZone, { path: '/', maxAge: 31536000 });
 		if (input.action === 'next-target') {
 			const target = new HabitTarget(input.target.occurrences, input.target.frequency);
-			const result = await getDB().query(
-				`WITH active AS (
-					SELECT habit_id,frequency,occurrences FROM habit_targets
-					WHERE user_id=$1 AND habit_id=$2 AND effective_on<=$3::date
-					ORDER BY effective_on DESC LIMIT 1
-				)
-				INSERT INTO habit_targets(user_id,habit_id,effective_on,frequency,occurrences)
-				SELECT $1,habit_id,(date_trunc(frequency,$3::date) +
-					CASE WHEN frequency='week' THEN interval '7 days' ELSE interval '1 month' END)::date,
-					frequency,$5 FROM active WHERE frequency=$4
-				ON CONFLICT (habit_id,effective_on) DO UPDATE SET occurrences=excluded.occurrences`,
-				[user.id, input.habitId, today, target.frequency, target.occurrences]
-			);
+			const result = await getDB().query(with_habit_targets, [
+				user.id,
+				input.habitId,
+				today,
+				target.frequency,
+				target.occurrences
+			]);
 			if (!result.rowCount) error(409, 'Set a current target before changing the next one.');
 			return json({ success: true });
 		}
 		if (input.action === 'set-target') {
 			const target = new HabitTarget(input.target.occurrences, input.target.frequency);
-			const result = await getDB().query(
-				`INSERT INTO habit_targets(user_id,habit_id,effective_on,frequency,occurrences)
-				SELECT user_id,id,$3,$4,$5 FROM habits WHERE user_id=$1 AND id=$2
-				AND NOT EXISTS (SELECT 1 FROM habit_targets WHERE habit_id=$2 AND user_id=$1)
-				ON CONFLICT DO NOTHING`,
-				[user.id, input.habitId, today, target.frequency, target.occurrences]
-			);
+			const result = await getDB().query(insert_habit_targets, [
+				user.id,
+				input.habitId,
+				today,
+				target.frequency,
+				target.occurrences
+			]);
 			if (!result.rowCount) error(409, 'This habit already has a target or is unavailable.');
 			return json({ success: true });
 		}

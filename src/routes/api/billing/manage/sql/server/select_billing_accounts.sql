@@ -1,0 +1,1 @@
+SELECT subscription_code FROM billing_accounts WHERE user_id=$1

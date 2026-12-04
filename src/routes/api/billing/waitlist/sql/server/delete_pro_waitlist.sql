@@ -1,0 +1,1 @@
+DELETE FROM pro_waitlist WHERE user_id=$1

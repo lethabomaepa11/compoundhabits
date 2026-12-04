@@ -1,0 +1,1 @@
+SELECT * FROM compoundhabits_ai_access($1)

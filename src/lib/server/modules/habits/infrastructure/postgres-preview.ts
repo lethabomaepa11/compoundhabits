@@ -1,3 +1,14 @@
+import select_entries from './sql/postgres-preview/select_entries.sql?raw';
+import select_entry_replies from './sql/postgres-preview/select_entry_replies.sql?raw';
+import select_habits from './sql/postgres-preview/select_habits.sql?raw';
+import select_habit_systems from './sql/postgres-preview/select_habit_systems.sql?raw';
+import insert_interpretation_limits from './sql/postgres-preview/insert_interpretation_limits.sql?raw';
+import delete_capture_usage from './sql/postgres-preview/delete_capture_usage.sql?raw';
+import select_entries_2 from './sql/postgres-preview/select_entries_2.sql?raw';
+import select_entry_replies_2 from './sql/postgres-preview/select_entry_replies_2.sql?raw';
+import insert_entries from './sql/postgres-preview/insert_entries.sql?raw';
+import select_entries_3 from './sql/postgres-preview/select_entries_3.sql?raw';
+import insert_entry_replies from './sql/postgres-preview/insert_entry_replies.sql?raw';
 import type { Pool } from 'pg';
 import type { Habit, HabitSystem, Proposal } from '#lib/types/habits.js';
 import type { PreviewRepository, PreviewInput } from '../application/preview-entry.js';
@@ -10,54 +21,39 @@ export class PostgresPreviewRepository implements PreviewRepository {
 
 	async find(id: string) {
 		const result = await this.db.query<{ text: string; proposal: Proposal; status: string }>(
-			'SELECT text,proposal,status FROM entries WHERE id=$1 AND user_id=$2',
+			select_entries,
 			[id, this.ownerId]
 		);
 		return result.rows[0];
 	}
 
 	async replyId(id: string) {
-		const result = await this.db.query<{ reply_id: string }>(
-			'SELECT reply_id FROM entry_replies WHERE parent_id=$1 AND user_id=$2',
-			[id, this.ownerId]
-		);
+		const result = await this.db.query<{ reply_id: string }>(select_entry_replies, [
+			id,
+			this.ownerId
+		]);
 		return result.rows[0]?.reply_id;
 	}
 
 	async context(text: string) {
 		const [habitRows, systemRows] = await Promise.all([
-			this.db.query<Habit>(
-				`SELECT id, name, description, system_id FROM habits WHERE user_id=$1
-      ORDER BY ts_rank(to_tsvector('english', name || ' ' || description), plainto_tsquery('english', $2)) DESC, created_at DESC LIMIT 100`,
-				[this.ownerId, text]
-			),
-			this.db.query<HabitSystem>(
-				'SELECT id, name, description, category FROM habit_systems WHERE user_id=$1 ORDER BY created_at DESC LIMIT 100',
-				[this.ownerId]
-			)
+			this.db.query<Habit>(select_habits, [this.ownerId, text]),
+			this.db.query<HabitSystem>(select_habit_systems, [this.ownerId])
 		]);
 
 		return { habits: habitRows.rows, systems: systemRows.rows };
 	}
 
 	async countAttempt() {
-		const limit = await this.db.query<{ attempts: number }>(
-			`INSERT INTO interpretation_limits(user_id) VALUES ($1)
-     ON CONFLICT (user_id) DO UPDATE SET
-       attempts=CASE WHEN interpretation_limits.window_started < now()-interval '1 minute' THEN 1 ELSE interpretation_limits.attempts+1 END,
-       window_started=CASE WHEN interpretation_limits.window_started < now()-interval '1 minute' THEN now() ELSE interpretation_limits.window_started END
-     RETURNING attempts`,
-			[this.ownerId]
-		);
+		const limit = await this.db.query<{ attempts: number }>(insert_interpretation_limits, [
+			this.ownerId
+		]);
 
 		return limit.rows[0].attempts;
 	}
 
 	async releaseCapture(id: string) {
-		await this.db.query('DELETE FROM capture_usage WHERE user_id=$1 AND request_id=$2', [
-			this.ownerId,
-			id
-		]);
+		await this.db.query(delete_capture_usage, [this.ownerId, id]);
 	}
 
 	async store(input: PreviewInput, text: string, proposal: Proposal) {
@@ -69,31 +65,27 @@ export class PostgresPreviewRepository implements PreviewRepository {
 		try {
 			await client.query('BEGIN');
 			if (input.replyTo) {
-				await client.query('SELECT id FROM entries WHERE id=$1 AND user_id=$2 FOR UPDATE', [
-					input.replyTo,
-					this.ownerId
+				await client.query(select_entries_2, [input.replyTo, this.ownerId]);
+				const linked = await client.query<{ reply_id: string }>(select_entry_replies_2, [
+					input.replyTo
 				]);
-				const linked = await client.query<{ reply_id: string }>(
-					'SELECT reply_id FROM entry_replies WHERE parent_id=$1',
-					[input.replyTo]
-				);
 				if (linked.rows[0] && linked.rows[0].reply_id !== input.requestId)
 					return await rollback('answered');
 			}
-			await client.query(
-				`INSERT INTO entries(id,user_id,text,proposal) VALUES ($1,$2,$3,$4) ON CONFLICT(id) DO NOTHING`,
-				[input.requestId, this.ownerId, text, JSON.stringify(proposal)]
-			);
-			const owned = await client.query<{ proposal: Proposal }>(
-				'SELECT proposal FROM entries WHERE id=$1 AND user_id=$2 AND text=$3',
-				[input.requestId, this.ownerId, text]
-			);
+			await client.query(insert_entries, [
+				input.requestId,
+				this.ownerId,
+				text,
+				JSON.stringify(proposal)
+			]);
+			const owned = await client.query<{ proposal: Proposal }>(select_entries_3, [
+				input.requestId,
+				this.ownerId,
+				text
+			]);
 			if (!owned.rowCount) return await rollback('conflict');
 			if (input.replyTo)
-				await client.query(
-					'INSERT INTO entry_replies(parent_id,reply_id,user_id) VALUES($1,$2,$3) ON CONFLICT(parent_id) DO NOTHING',
-					[input.replyTo, input.requestId, this.ownerId]
-				);
+				await client.query(insert_entry_replies, [input.replyTo, input.requestId, this.ownerId]);
 			await client.query('COMMIT');
 			return { kind: 'stored' as const, proposal: owned.rows[0].proposal };
 		} catch (cause) {

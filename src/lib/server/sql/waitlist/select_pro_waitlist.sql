@@ -1,0 +1,1 @@
+SELECT joined_at FROM pro_waitlist WHERE user_id=$1

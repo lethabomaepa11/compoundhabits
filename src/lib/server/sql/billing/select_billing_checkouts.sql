@@ -1,0 +1,1 @@
+SELECT checkout_url FROM billing_checkouts WHERE user_id=$1 AND created_at > now()-interval '24 hours' ORDER BY created_at DESC LIMIT 1
