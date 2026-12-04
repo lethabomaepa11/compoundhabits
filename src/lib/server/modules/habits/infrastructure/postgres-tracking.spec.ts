@@ -1,3 +1,4 @@
+import { aiAccess } from '../../access/ai-access.js';
 import scheduleTarget from '../../../../../routes/api/tracking/sql/server/with_habit_targets.sql?raw';
 import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
@@ -59,6 +60,9 @@ it('keeps reviewed records, deduplicates a manual save and reverses only the own
 		])
 			await db.exec(migration(name));
 
+		await db.query(`UPDATE "user" SET "createdAt"='2026-11-01T00:00:00Z' WHERE id='owner'`);
+		expect((await aiAccess('owner', new Date('2026-11-07T23:59:59.999Z'))).active).toBe(true);
+		expect((await aiAccess('owner', new Date('2026-11-08T00:00:00Z'))).active).toBe(false);
 		const tracking = new PostgresTracking(pool, 'owner');
 		const command = {
 			requestId: crypto.randomUUID(),
@@ -66,6 +70,15 @@ it('keeps reviewed records, deduplicates a manual save and reverses only the own
 			note: '',
 			habit: { name: 'Manual', target: new HabitTarget(1, 'week') }
 		};
+		await expect(tracking.record({ ...command, reminder: true })).rejects.toMatchObject({
+			status: 409
+		});
+		for (const table of ['habit_targets', 'manual_activity_receipts']) {
+			expect((await db.query('SELECT count(*)::int AS n FROM ' + table)).rows).toEqual([{ n: 0 }]);
+		}
+		expect((await db.query("SELECT name FROM habits WHERE user_id='owner'")).rows).toEqual([
+			{ name: 'Existing' }
+		]);
 		const id = await tracking.record(command);
 		await expect(tracking.record(command)).resolves.toBe(id);
 		await expect(tracking.record({ ...command, note: 'changed' })).rejects.toMatchObject({
