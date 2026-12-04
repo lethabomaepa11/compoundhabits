@@ -1,61 +1,8 @@
 <script lang="ts">
-	import { invalidate } from '$app/navigation';
-	import { page } from '$app/state';
-	import { onMount } from 'svelte';
 	import { Check, ArrowUpRight, LoaderCircle } from '@lucide/svelte';
+	import { createBillingState } from '#lib/states/billing.state.svelte.js';
 	let { data } = $props();
-	let busy = $state(false);
-	let message = $state('');
-	async function updateWaitlist(join: boolean) {
-		if (busy) return;
-		busy = true;
-		message = '';
-		try {
-			const response = await fetch('/api/billing/waitlist', {
-				method: join ? 'POST' : 'DELETE',
-				headers: { 'Content-Type': 'application/json' },
-				...(join ? { body: JSON.stringify({ monthlyPriceCents: 4900 }) } : {})
-			});
-			const result = await response.json();
-			if (!response.ok)
-				throw new Error(result.message || 'Could not update your waitlist preference.');
-			await invalidate('app:billing');
-			message = join
-				? "You're on the Pro waitlist. No payment or subscription has been started."
-				: 'You have left the Pro waitlist.';
-		} catch (error) {
-			message = error instanceof Error ? error.message : 'Please try again.';
-		} finally {
-			busy = false;
-		}
-	}
-	async function action(kind: 'checkout' | 'manage' | 'verify', reference?: string) {
-		if (busy) return;
-		busy = true;
-		message = '';
-		try {
-			const response = await fetch(`/api/billing/${kind}`, {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ reference })
-			});
-			const result = await response.json();
-			if (!response.ok) throw new Error(result.message || 'Please try again shortly.');
-			if (result.url) window.location.assign(result.url);
-			else {
-				message = 'Payment verified. Your Pro allowance is ready.';
-				await invalidate('app:billing');
-			}
-		} catch (error) {
-			message = error instanceof Error ? error.message : 'Could not connect.';
-		} finally {
-			busy = false;
-		}
-	}
-	const reference = $derived(page.url.searchParams.get('reference'));
-	onMount(() => {
-		if (reference) void action('verify', reference);
-	});
+	const state = createBillingState();
 </script>
 
 <svelte:head><title>Your plan | CompoundHabits</title></svelte:head>
@@ -68,14 +15,15 @@
 		</p>{:else if data.billing.testMode}<p class="billing-notice">
 			Test checkout only. No real payment is collected.
 		</p>{/if}
-	{#if message}<p class="billing-notice" role="status">{message}</p>{/if}
-	{#if busy}<p role="status">
+	{#if state.message}<p class="billing-notice" role="status">{state.message}</p>{/if}
+	{#if state.busy}<p role="status">
 			<LoaderCircle size={16} class="spinner" />Connecting securely...
 		</p>{/if}
-	{#if reference && !data.billing.pro}<button
+	{#if state.reference && !data.billing.pro}<button
 			class="text-link"
-			disabled={busy}
-			onclick={() => action('verify', reference || undefined)}>Check payment again</button
+			disabled={state.busy}
+			onclick={() => state.action('verify', state.reference || undefined)}
+			>Check payment again</button
 		>{/if}
 	<div class="plan-grid">
 		<section class="release-note">
@@ -108,10 +56,15 @@
 					{#if data.waitlist.joined}<p role="status">
 							<Check size={16} />You're on the Pro waitlist.
 						</p>
-						<button class="text-link" disabled={busy} onclick={() => updateWaitlist(false)}
-							>Leave waitlist</button
+						<button
+							class="text-link"
+							disabled={state.busy}
+							onclick={() => state.updateWaitlist(false)}>Leave waitlist</button
 						>
-					{:else}<button class="btn" disabled={busy} onclick={() => updateWaitlist(true)}
+					{:else}<button
+							class="btn"
+							disabled={state.busy}
+							onclick={() => state.updateWaitlist(true)}
 							>I'm interested at R49/month <ArrowUpRight size={15} /></button
 						>{/if}
 					<p class="muted">
@@ -119,7 +72,7 @@
 						subscription. You can leave at any time. Your interest is linked to your account.
 					</p>
 				</div>
-			{:else}<button class="btn" disabled={busy} onclick={() => action('checkout')}
+			{:else}<button class="btn" disabled={state.busy} onclick={() => state.action('checkout')}
 					>{data.billing.testMode ? 'Try test checkout' : 'Subscribe for R49/month'}<ArrowUpRight
 						size={15}
 					/></button
@@ -159,8 +112,8 @@
 				}).format(new Date(data.billing.paidUntil))}.
 			</p>{/if}{#if data.billing.canManage}<button
 				class="btn secondary"
-				disabled={busy}
-				onclick={() => action('manage')}>Manage or cancel subscription</button
+				disabled={state.busy}
+				onclick={() => state.action('manage')}>Manage or cancel subscription</button
 			>{/if}
 		<p class="muted">
 			Pro renews monthly at R49 until cancelled. Cancellation stops future renewals; paid access

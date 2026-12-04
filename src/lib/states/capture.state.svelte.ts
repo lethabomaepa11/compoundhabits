@@ -1,0 +1,316 @@
+import { invalidate } from '$app/navigation';
+import { onMount, tick } from 'svelte';
+import { toast } from 'svelte-sonner';
+import type { Preview } from '#lib/types/habits.js';
+
+export function createCaptureState(props: () => { userId: string; expanded: boolean }) {
+	const model = $state({
+		savedMessage: '',
+		inputText: '',
+		replyText: '',
+		replyRequestId: '',
+		replyElement: undefined as HTMLTextAreaElement | undefined,
+		busy: false,
+		preview: null as Preview | null,
+		selectedHabit: '',
+		newHabitName: '',
+		requestId: '',
+		message: '',
+		online: true,
+		hydrated: false,
+		draftSaved: false,
+		inputElement: undefined as HTMLTextAreaElement | undefined
+	});
+
+	const userId = $derived(props().userId);
+
+	const storageKey = $derived(`compoundhabits:draft:${userId}`);
+
+	const labels = {
+		system: 'A new system',
+		habit: 'A new habit',
+		activity: 'A little win',
+		clarify: 'Let’s make this a little clearer'
+	};
+
+	onMount(() => {
+		model.online = navigator.onLine;
+		try {
+			const draft = JSON.parse(localStorage.getItem(storageKey) || 'null');
+			if (typeof draft?.text === 'string') {
+				model.inputText = draft.text.slice(0, 2000);
+				model.requestId = typeof draft.requestId === 'string' ? draft.requestId : '';
+				model.replyText = typeof draft.reply === 'string' ? draft.reply.slice(0, 2000) : '';
+				model.replyRequestId = typeof draft.replyRequestId === 'string' ? draft.replyRequestId : '';
+			}
+		} catch {
+			/* Storage may be disabled. Capture remains available. */
+		}
+		model.hydrated = true;
+		const update = () => {
+			model.online = navigator.onLine;
+		};
+		window.addEventListener('online', update);
+		window.addEventListener('offline', update);
+		return () => {
+			window.removeEventListener('online', update);
+			window.removeEventListener('offline', update);
+		};
+	});
+
+	$effect(() => {
+		if (!model.hydrated || !userId) return;
+		try {
+			if (model.inputText)
+				localStorage.setItem(
+					storageKey,
+					JSON.stringify({
+						text: model.inputText,
+						requestId: model.requestId,
+						reply: model.replyText,
+						replyRequestId: model.replyRequestId
+					})
+				);
+			else localStorage.removeItem(storageKey);
+			model.draftSaved = !!model.inputText;
+		} catch {
+			model.draftSaved = false;
+		}
+	});
+
+	function resetPreview() {
+		model.replyText = '';
+		model.replyRequestId = '';
+		model.preview = null;
+		model.requestId = '';
+		model.message = '';
+	}
+
+	async function editWords() {
+		resetPreview();
+		await tick();
+		model.inputElement?.focus();
+	}
+
+	function suggest(text: string) {
+		model.inputText = text;
+		resetPreview();
+		model.inputElement?.focus();
+	}
+
+	async function reply(event: Event) {
+		event.preventDefault();
+		if (
+			model.busy ||
+			!model.online ||
+			!model.replyText.trim() ||
+			model.preview?.proposal.type !== 'clarify'
+		)
+			return;
+		model.busy = true;
+		model.message = '';
+		model.replyRequestId ||= crypto.randomUUID();
+		try {
+			const response = await fetch('/api/process-flow', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({
+					text: model.replyText,
+					replyTo: model.preview.entryId,
+					requestId: model.replyRequestId,
+					timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone
+				})
+			});
+			const data = await response.json();
+			if (!response.ok)
+				throw new Error(data.message || 'Could not read your reply. Please try again.');
+			model.preview = data;
+			model.inputText = data.text;
+			model.requestId = model.replyRequestId;
+			model.replyRequestId = '';
+			model.replyText = '';
+			model.selectedHabit = data.proposal.habitId || '';
+			model.newHabitName = '';
+		} catch (error) {
+			model.message =
+				error instanceof Error
+					? error.message
+					: 'Your reply is still here. Try again when connected.';
+		} finally {
+			model.busy = false;
+		}
+		await tick();
+		model.replyElement?.focus();
+	}
+
+	async function submit(event: Event) {
+		event.preventDefault();
+		if (model.busy || model.inputText.trim().length < 4 || !model.online) return;
+		model.busy = true;
+		model.message = '';
+		model.savedMessage = '';
+		model.requestId ||= crypto.randomUUID();
+		try {
+			const response = await fetch('/api/process-flow', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({
+					text: model.inputText,
+					requestId: model.requestId,
+					timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone
+				})
+			});
+			const data = await response.json();
+			if (!response.ok)
+				throw new Error(data.message || 'Could not read your entry. Please try again.');
+			model.preview = data;
+			model.selectedHabit = data.proposal.habitId || '';
+			model.newHabitName = '';
+		} catch (error) {
+			model.message =
+				error instanceof Error ? error.message : 'Connection lost. Your words are still here.';
+		} finally {
+			model.busy = false;
+		}
+	}
+
+	async function save() {
+		if (!model.preview || model.busy || !model.online) return;
+		model.busy = true;
+		model.message = '';
+		try {
+			const response = await fetch('/api/activity', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({
+					entryId: model.preview.entryId,
+					...(model.selectedHabit === '__new__'
+						? { newHabitName: model.newHabitName.trim() }
+						: model.selectedHabit
+							? { habitId: model.selectedHabit }
+							: {})
+				})
+			});
+			const data = await response.json();
+			if (!response.ok)
+				throw new Error(data.message || 'Could not save just yet. Please try again.');
+			const kind = model.preview.proposal.type;
+			model.savedMessage =
+				kind === 'activity'
+					? 'Activity saved to your journal.'
+					: kind === 'habit'
+						? 'Your new habit is ready.'
+						: 'Your new system is ready.';
+			model.inputText = '';
+			resetPreview();
+			toast.success(
+				kind === 'activity'
+					? 'A little win, added to your story.'
+					: kind === 'habit'
+						? 'A new habit. A little possibility.'
+						: 'A new home for your growing habits.'
+			);
+			try {
+				await invalidate('app:habits');
+			} catch {
+				toast.info('Your entry is saved. Refresh to see the latest progress.');
+			}
+		} catch (error) {
+			model.message =
+				error instanceof Error
+					? error.message
+					: 'Connection lost. Your entry is ready when you are.';
+		} finally {
+			model.busy = false;
+		}
+	}
+	return {
+		resetPreview,
+		editWords,
+		suggest,
+		reply,
+		submit,
+		save,
+		get savedMessage() {
+			return model.savedMessage;
+		},
+		set savedMessage(value: typeof model.savedMessage) {
+			model.savedMessage = value;
+		},
+		get inputText() {
+			return model.inputText;
+		},
+		set inputText(value: typeof model.inputText) {
+			model.inputText = value;
+		},
+		get replyText() {
+			return model.replyText;
+		},
+		set replyText(value: typeof model.replyText) {
+			model.replyText = value;
+		},
+		get replyRequestId() {
+			return model.replyRequestId;
+		},
+		set replyRequestId(value: typeof model.replyRequestId) {
+			model.replyRequestId = value;
+		},
+		get replyElement() {
+			return model.replyElement;
+		},
+		set replyElement(value: typeof model.replyElement) {
+			model.replyElement = value;
+		},
+		get busy() {
+			return model.busy;
+		},
+		set busy(value: typeof model.busy) {
+			model.busy = value;
+		},
+		get preview() {
+			return model.preview;
+		},
+		set preview(value: typeof model.preview) {
+			model.preview = value;
+		},
+		get selectedHabit() {
+			return model.selectedHabit;
+		},
+		set selectedHabit(value: typeof model.selectedHabit) {
+			model.selectedHabit = value;
+		},
+		get newHabitName() {
+			return model.newHabitName;
+		},
+		set newHabitName(value: typeof model.newHabitName) {
+			model.newHabitName = value;
+		},
+		get message() {
+			return model.message;
+		},
+		set message(value: typeof model.message) {
+			model.message = value;
+		},
+		get online() {
+			return model.online;
+		},
+		set online(value: typeof model.online) {
+			model.online = value;
+		},
+		get draftSaved() {
+			return model.draftSaved;
+		},
+		set draftSaved(value: typeof model.draftSaved) {
+			model.draftSaved = value;
+		},
+		get inputElement() {
+			return model.inputElement;
+		},
+		set inputElement(value: typeof model.inputElement) {
+			model.inputElement = value;
+		},
+		get labels() {
+			return labels;
+		}
+	};
+}

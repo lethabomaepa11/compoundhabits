@@ -1,39 +1,11 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { ArrowRight, ArrowLeft, Eye, EyeOff, LoaderCircle, Sprout } from '@lucide/svelte';
 	import Brand from './Brand.svelte';
 	import GrowthArt from './GrowthArt.svelte';
-	import { authClient } from '#lib/auth-client.js';
+	import { createAuthFormState } from '#lib/states/auth-form.state.svelte.js';
 	let { signup = false }: { signup?: boolean } = $props();
-	let name = $state('');
-	let email = $state('');
-	let password = $state('');
-	let busy = $state(false);
-	let message = $state('');
-	let showPassword = $state(false);
-	async function submit(event: SubmitEvent) {
-		event.preventDefault();
-		if (busy) return;
-		busy = true;
-		message = '';
-		try {
-			const credentials = { email: email.trim(), password };
-			const result = signup
-				? await authClient.signUp.email({ ...credentials, name: name.trim() })
-				: await authClient.signIn.email(credentials);
-			if (result.error)
-				throw new Error(result.error.message || 'Something went wrong. Please try again.');
-			await goto(resolve('/(app)'), { refreshAll: true });
-		} catch (error) {
-			message =
-				error instanceof Error
-					? error.message
-					: 'We couldn’t connect. Your details are still here; try again.';
-		} finally {
-			busy = false;
-		}
-	}
+	const state = createAuthFormState(() => ({ signup }));
 </script>
 
 <svelte:head
@@ -70,20 +42,20 @@
 					? 'Make a little room for the habits that matter to you.'
 					: 'A new day. A few small steps. Pick up where you left off.'}
 			</p>
-			<form onsubmit={submit} aria-busy={busy}>
-				{#if message}<p role="alert" class="auth-error">{message}</p>{/if}{#if signup}<div
-						class="form-field"
-					>
+			<form onsubmit={state.submit} aria-busy={state.busy}>
+				{#if state.message}<p role="alert" class="auth-error">
+						{state.message}
+					</p>{/if}{#if signup}<div class="form-field">
 						<label for="auth-name">What should we call you?</label><input
 							id="auth-name"
 							name="name"
-							bind:value={name}
+							bind:value={state.name}
 							required
 							minlength={2}
 							maxlength={100}
 							autocomplete="name"
 							placeholder="Your name"
-							disabled={busy}
+							disabled={state.busy}
 						/>
 					</div>{/if}
 				<div class="form-field">
@@ -91,12 +63,12 @@
 						id="auth-email"
 						name="email"
 						type="email"
-						bind:value={email}
+						bind:value={state.email}
 						required
 						maxlength={254}
 						autocomplete="email"
 						placeholder="you@example.com"
-						disabled={busy}
+						disabled={state.busy}
 					/>
 				</div>
 				<div class="form-field">
@@ -105,25 +77,25 @@
 						<input
 							id="auth-password"
 							name="password"
-							type={showPassword ? 'text' : 'password'}
-							bind:value={password}
+							type={state.showPassword ? 'text' : 'password'}
+							bind:value={state.password}
 							required
 							minlength={signup ? 8 : 1}
 							maxlength={128}
 							autocomplete={signup ? 'new-password' : 'current-password'}
 							placeholder={signup ? 'At least 8 characters' : 'Your password'}
-							disabled={busy}
+							disabled={state.busy}
 						/><button
 							type="button"
-							aria-label={showPassword ? 'Hide password' : 'Show password'}
-							aria-pressed={showPassword}
-							onclick={() => (showPassword = !showPassword)}
-							>{#if showPassword}<EyeOff size={16} />{:else}<Eye size={16} />{/if}</button
+							aria-label={state.showPassword ? 'Hide password' : 'Show password'}
+							aria-pressed={state.showPassword}
+							onclick={() => (state.showPassword = !state.showPassword)}
+							>{#if state.showPassword}<EyeOff size={16} />{:else}<Eye size={16} />{/if}</button
 						>
 					</div>
 				</div>
-				<button type="submit" class="btn" disabled={busy}
-					>{#if busy}<LoaderCircle size={15} class="spinner" />Making a little space…{:else}{signup
+				<button type="submit" class="btn" disabled={state.busy}
+					>{#if state.busy}<LoaderCircle size={15} class="spinner" />Making a little space…{:else}{signup
 							? 'Let’s begin'
 							: 'Back to my space'}<ArrowRight size={15} />{/if}</button
 				>

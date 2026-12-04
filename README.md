@@ -14,6 +14,8 @@ The next version centers on one daily action. Write what you did or tap Done on 
 
 The rebuild will stay in one SvelteKit application. Its first slice extracts the existing transactional save behind a use-case class and owner-scoped repository interfaces. Domain objects will own target and progress rules, Postgres adapters will own SQL, and routes will handle authentication, input validation and HTTP responses. Each subsequent slice adds a usable feature and its tests.
 
+Feature state lives in `src/lib/states/*.state.svelte.ts`. Each view creates its own state instance and passes a reactive accessor for route data or props. State modules own form state, browser side effects, requests, and derived feature data. Views render data and invoke state actions. Name each state module for the workflow or resource it manages. The manual-entry module, for example, owns the input and submission workflow.
+
 ### Staging the rebuild
 
 Run `pnpm db:migrate` on the staging database before routing signed-in traffic to the new code. Migrations 006–013 retain reviewed activity links and add manual completions, targets, earned access, reflections, reminders and read functions. Type checking and server tests run with `pnpm check` and `pnpm test:server`. The embedded Postgres regression test exercises migration of an older entry, replay, ownership, target counts and undo.

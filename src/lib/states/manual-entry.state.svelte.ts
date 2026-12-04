@@ -16,7 +16,7 @@ export type ManualTrackingProps = {
 	}[];
 };
 
-export function createHabitsState(props: () => ManualTrackingProps) {
+export function createManualEntryState(props: () => ManualTrackingProps) {
 	const draft = $state({
 		selection: '',
 		name: '',

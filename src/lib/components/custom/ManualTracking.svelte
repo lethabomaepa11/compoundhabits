@@ -1,7 +1,10 @@
 <script lang="ts">
-	import { createHabitsState, type ManualTrackingProps } from '#lib/states/habits.state.svelte.js';
+	import {
+		createManualEntryState,
+		type ManualTrackingProps
+	} from '#lib/states/manual-entry.state.svelte.js';
 	let props: ManualTrackingProps = $props();
-	const state = createHabitsState(() => props);
+	const state = createManualEntryState(() => props);
 </script>
 
 <section id="manual-tracking" class="panel" aria-label="Manual tracking">
