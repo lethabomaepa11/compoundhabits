@@ -13,13 +13,14 @@
 		MoveUpRight
 	} from '@lucide/svelte';
 	import HabitInputText from '#lib/components/custom/HabitInputText.svelte';
+	import ManualTracking from '#lib/components/custom/ManualTracking.svelte';
 	import GrowthArt from '#lib/components/custom/GrowthArt.svelte';
 	import { dateKey, daySeries, habitTone, readableDate } from '#lib/progress.js';
 	let { data } = $props();
 	let today = $state(new Date().toISOString().slice(0, 10));
 	let search = $state('');
 	let journalFilter = $state('all');
-	const firstName = $derived(data.profile?.name.split(' ')[0] || 'friend');
+
 	const week = $derived(daySeries(data.daily || [], today));
 	const weekTotal = $derived(week.reduce((sum, day) => sum + day.count, 0));
 	const activeWeekDays = $derived(week.filter((day) => day.count > 0).length);
@@ -106,18 +107,27 @@
 		<div class="page-heading">
 			<div>
 				<p class="eyebrow">Your everyday, a little more intentional</p>
-				<h1 class="serif">Room to grow, {firstName}<span style="color:#91a873">.</span></h1>
+				<h1 class="serif">Today</h1>
 				<p>A small step today is still a step forward. What will yours be?</p>
 			</div>
 			<p class="heading-date">A fresh page. A little possibility.</p>
 		</div>
 		<div class="dashboard-grid">
 			<div class="main-column">
-				<div><HabitInputText userId={data.profile?.id || ''} /></div>
+				<ManualTracking habits={data.habits} targets={data.targets} ai={data.ai?.active} reminders={data.reminders} />
+				{#if data.ai?.active}
+					<p class="muted">
+						AI access until {new Intl.DateTimeFormat('en-ZA', {
+							dateStyle: 'medium',
+							timeZone: 'UTC'
+						}).format(new Date(data.ai.until))}.
+					</p>
+					<HabitInputText userId={data.profile?.id || ''} />
+				{/if}
 				<section id="habits">
 					<div class="section-heading">
 						<h2>Your growing habits <span>{data.habits.length}</span></h2>
-						<a class="text-link" href="#capture"><Plus size={13} />Add a habit</a>
+						<a class="text-link" href="#manual-tracking"><Plus size={13} />Add a habit</a>
 					</div>
 					{#if data.habits.length > 4}<label class="search-field"
 							><Search size={15} /><input
@@ -277,8 +287,10 @@
 						>
 							Systems bring related habits together. Try “Create a wellbeing system” in your next
 							entry.
-						</p>{/each}<a class="text-link" style="margin-top:17px;font-size:10px" href="#capture"
-						>Plant a new intention <MoveUpRight size={12} /></a
+						</p>{/each}<a
+						class="text-link"
+						style="margin-top:17px;font-size:10px"
+						href="#manual-tracking">Plant a new intention <MoveUpRight size={12} /></a
 					>
 				</section>
 			</aside>

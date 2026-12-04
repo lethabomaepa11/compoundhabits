@@ -16,7 +16,7 @@ export const load: PageServerLoad = async ({ locals, params, depends }) => {
 	if (!habit.rows[0]) error(404, 'Habit not found.');
 	const activities = await getDB().query<Activity>(
 		`SELECT id,text,habit_id,occurred_on::text,quantity,unit FROM activities
-     WHERE habit_id=$1 AND user_id=$2 ORDER BY occurred_on DESC, created_at DESC LIMIT 100`,
+     WHERE habit_id=$1 AND user_id=$2 AND reversed_at IS NULL ORDER BY occurred_on DESC, created_at DESC LIMIT 100`,
 		[params.slug, locals.user.id]
 	);
 	return { habit: habit.rows[0], activities: activities.rows };

@@ -19,6 +19,7 @@ export interface PreviewRepository {
 }
 
 export interface PreviewDependencies {
+	authorize(): Promise<void>;
 	interpret(
 		text: string,
 		timeZone: string,
@@ -74,6 +75,8 @@ export class PreviewEntry {
 				throw new PreviewError(409, 'This request ID was already used for different text.');
 			return { entryId: input.requestId, text, proposal: existing.proposal, ...context };
 		}
+
+		await dependencies.authorize();
 
 		if ((await repository.countAttempt()) > 10)
 			throw new PreviewError(429, 'Please wait a minute before interpreting more entries.');

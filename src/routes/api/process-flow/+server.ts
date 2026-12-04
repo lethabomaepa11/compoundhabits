@@ -10,6 +10,7 @@ import {
 import { PostgresPreviewRepository } from '#lib/server/modules/habits/infrastructure/postgres-preview.js';
 import { ZodError } from 'zod';
 import { reserveCapture } from '#lib/server/billing.js';
+import { aiAccess } from '#lib/server/modules/access/ai-access.js';
 
 function reportInterpretationError(cause: unknown) {
 	// Log diagnostic codes only; never log credentials, the user's entry or model content.
@@ -30,6 +31,10 @@ export const POST: RequestHandler = async (event) => {
 	requireSameOrigin(event);
 	const input = await readBody(event.request, inputSchema);
 	const preview = new PreviewEntry(new PostgresPreviewRepository(getDB(), user.id), {
+		authorize: async () => {
+			if (!(await aiAccess(user.id)).active)
+				error(403, 'Your AI access has ended. You can still log activity manually.');
+		},
 		interpret,
 		reserve: (requestId) => reserveCapture(user.id, requestId),
 		reportInterpretationError

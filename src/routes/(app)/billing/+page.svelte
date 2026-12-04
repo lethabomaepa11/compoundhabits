@@ -83,8 +83,8 @@
 			<h2 class="serif">R0</h2>
 			<p>For finding your rhythm.</p>
 			<ul>
-				<li>30 new captures each calendar month</li>
-				<li>Conversational clarification included</li>
+				<li>Unlimited manual tracking</li>
+				<li>Seven days of AI access for new accounts</li>
 				<li>Your habits, systems and journal history</li>
 				<li>Installable app</li>
 			</ul>
@@ -95,7 +95,7 @@
 			<h2 class="serif">R49 <span class="plan-period">/ month</span></h2>
 			<p>More space to record your everyday progress.</p>
 			<ul>
-				<li>300 new captures each calendar month</li>
+				<li>Up to 300 AI captures each calendar month</li>
 				<li>Clarification replies do not use extra captures</li>
 				<li>Everything in Free</li>
 				<li>Cancel renewal through your billing page</li>
