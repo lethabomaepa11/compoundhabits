@@ -5,6 +5,7 @@
 - Break a multi-topic paragraph into reviewable actions, setbacks, recurring habit ideas, and future plans.
 - Preserve the original draft and remaining review items on the same device after individual saves and refreshes.
 - Save all and optional auto-save record clearly matched activities and setbacks. Items needing input and future plans stay in the list.
+- Skip a single review item or discard the remaining draft after confirmation. Previously saved entries stay in the journal.
 - Keep future plans visible in the review list with no completion credit. The planner will persist them in a future release.
 - Prefer Gemini for paragraph breakdown when configured and Groq for individual interpretation. Attempt the alternate provider in the same request when the first fails. Rate-limit, credit and temporary availability responses open a short per-instance cooldown. Provider names and errors stay out of the user interface.
 

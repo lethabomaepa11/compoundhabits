@@ -30,6 +30,7 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 		newHabitName: '',
 		requestId: '',
 		message: '',
+		batchStatus: '',
 		online: true,
 		hydrated: false,
 		draftSaved: false,
@@ -189,12 +190,14 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 		if (model.busy || model.inputText.trim().length < 4 || !model.online) return;
 		model.busy = true;
 		model.message = '';
+		if (!model.autoSaving) model.batchStatus = '';
 		model.savedMessage = '';
 		model.requestId ||= crypto.randomUUID();
 		const paragraph =
 			model.reviewingItem === -1 &&
 			(model.inputText.length >= 180 || model.inputText.trim().includes('\n'));
 		let autoSave = false;
+		let saveSingle = false;
 		try {
 			const response = await fetch(paragraph ? '/api/reflection-breakdown' : '/api/process-flow', {
 				method: 'POST',
@@ -225,6 +228,7 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 						? 'missed'
 						: (data.proposal.outcome ?? 'completed');
 				model.newHabitName = '';
+				saveSingle = model.reviewingItem === -1 && model.autoMode && canAutoSave(model.preview);
 			}
 		} catch (error) {
 			model.message =
@@ -233,6 +237,7 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 			model.busy = false;
 		}
 		if (autoSave) await saveAll();
+		if (saveSingle) await save();
 	}
 
 	async function save(automatic = false) {
@@ -331,11 +336,49 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 			model.inputText = model.reflectionItems.map(({ text }) => text).join('\n');
 		model.reflectionItems = [];
 		model.reflectionSavedCount = 0;
+		model.batchStatus = '';
+	}
+
+	function cancelDraft() {
+		if (model.busy || model.autoSaving) return;
+		resetPreview();
+		model.inputText = '';
+		model.reflectionText = '';
+		model.reflectionItems = [];
+		model.reflectionSavedCount = 0;
+		model.reviewingItem = -1;
+		model.savedMessage = '';
+		model.batchStatus = '';
+		persistDraft();
+	}
+
+	function skipItem() {
+		if (model.busy || model.autoSaving || model.reviewingItem < 0) return;
+		model.reflectionItems = model.reflectionItems.filter(
+			(_, index) => index !== model.reviewingItem
+		);
+		returnToReflection();
+		model.batchStatus = '';
+		persistDraft();
+	}
+
+	function canAutoSave(preview: Preview | null, expected?: 'completed' | 'missed') {
+		if (!preview) return false;
+		const proposal = preview.proposal;
+		return (
+			proposal?.type === 'activity' &&
+			!!proposal.habitId &&
+			preview.habits.some((habit) => habit.id === proposal.habitId) &&
+			!!proposal.occurredOn &&
+			proposal.confidence >= 0.9 &&
+			(!expected || (proposal.outcome ?? 'completed') === expected)
+		);
 	}
 
 	async function saveAll() {
 		if (model.busy || model.autoSaving || !model.online) return;
 		model.autoSaving = true;
+		model.batchStatus = '';
 		let saved = 0;
 		try {
 			const candidates = model.reflectionItems.filter(
@@ -347,17 +390,8 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 				);
 				if (index < 0) continue;
 				await reviewItem(index);
-				const proposal = model.preview?.proposal;
 				const expected = item.kind === 'setback' ? 'missed' : 'completed';
-				if (
-					proposal?.type === 'activity' &&
-					proposal.habitId &&
-					proposal.occurredOn &&
-					proposal.confidence >= 0.9 &&
-					(proposal.outcome ?? 'completed') === expected &&
-					(await save(true))
-				)
-					saved++;
+				if (canAutoSave(model.preview, expected) && (await save(true))) saved++;
 				returnToReflection();
 			}
 			try {
@@ -368,15 +402,20 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 		} finally {
 			model.autoSaving = false;
 			model.savedMessage = '';
-			model.message = saved
+			model.batchStatus = saved
 				? saved + (saved === 1 ? ' entry saved.' : ' entries saved.')
-				: 'No entries could be safely matched. Your items are still ready for review.';
+				: 'Choose Review to confirm the habit and details for each entry you want to save.';
 		}
 	}
 
 	return {
 		target,
 		saveAll,
+		cancelDraft,
+		skipItem,
+		get batchStatus() {
+			return model.batchStatus;
+		},
 		get autoSaving() {
 			return model.autoSaving;
 		},

@@ -45,53 +45,65 @@ it('reviews a capture and waits for confirmation before saving it', async () => 
 	}
 });
 
-it.each([false, true])('keeps unsaved reflection items visible (auto mode: %s)', async (autoMode) => {
-	const userId = 'reflection-test-' + autoMode;
-	const text =
-		'Today I walked for ten minutes.\nI also read five pages.\nTomorrow I will review my budget.';
-	const items = [
-		{ kind: 'completed', text: 'I walked for ten minutes today.' },
-		{ kind: 'completed', text: 'I read five pages today.' },
-		{ kind: 'plan', text: 'Tomorrow I will review my budget.' }
-	];
-	const habit = { id: 'habit', name: 'Daily practice' };
-	const fetch = vi.fn(async (url: string) => {
-		if (url === '/api/reflection-breakdown') return Response.json({ items });
-		if (url === '/api/process-flow')
-			return Response.json({
-				entryId: 'entry',
-				proposal: {
-					type: 'activity',
-					habitId: habit.id,
-					outcome: 'completed',
-					occurredOn: '2026-12-05',
-					confidence: 1
-				},
-				habits: [habit],
-				systems: []
-			});
-		return Response.json({ success: true });
-	});
-	vi.stubGlobal('fetch', fetch);
-	try {
-		const view = await render(Capture, { userId });
-		await page.getByRole('textbox', { name: 'Your intention or activity' }).fill(text);
-		if (autoMode) await page.getByRole('checkbox', { name: /automatically save/i }).click();
-		await page.getByRole('button', { name: 'Review entry' }).click();
-		if (!autoMode) {
-			await page.getByRole('button', { name: 'Review', exact: true }).first().click();
-			await page.getByRole('button', { name: 'Looks right. Save it' }).click();
-			await expect.element(page.getByText('1 saved · 2 remaining')).toBeVisible();
-			await view.unmount();
-			await render(Capture, { userId });
-			await expect.element(page.getByText('1 saved · 2 remaining')).toBeVisible();
-			await page.getByRole('button', { name: 'Save all', exact: true }).click();
+it.each([false, true])(
+	'keeps unsaved reflection items visible (auto mode: %s)',
+	async (autoMode) => {
+		const userId = 'reflection-test-' + autoMode;
+		const text =
+			'Today I walked for ten minutes.\nI also read five pages.\nTomorrow I will review my budget.';
+		const items = [
+			{ kind: 'completed', text: 'I walked for ten minutes today.' },
+			{ kind: 'completed', text: 'I read five pages today.' },
+			{ kind: 'plan', text: 'Tomorrow I will review my budget.' }
+		];
+		const habit = { id: 'habit', name: 'Daily practice' };
+		const fetch = vi.fn(async (url: string) => {
+			if (url === '/api/reflection-breakdown') return Response.json({ items });
+			if (url === '/api/process-flow')
+				return Response.json({
+					entryId: 'entry',
+					proposal: {
+						type: 'activity',
+						habitId: habit.id,
+						outcome: 'completed',
+						occurredOn: '2026-12-05',
+						confidence: 1
+					},
+					habits: [habit],
+					systems: []
+				});
+			return Response.json({ success: true });
+		});
+		vi.stubGlobal('fetch', fetch);
+		try {
+			const view = await render(Capture, { userId });
+			await page.getByRole('textbox', { name: 'Your intention or activity' }).fill(text);
+			if (autoMode) await page.getByRole('checkbox', { name: /auto-save/i }).click();
+			await page.getByRole('button', { name: autoMode ? 'Process entry' : 'Review entry' }).click();
+			if (!autoMode) {
+				await page.getByRole('button', { name: 'Review', exact: true }).first().click();
+				await page.getByRole('button', { name: 'Looks right. Save it' }).click();
+				await expect.element(page.getByText('1 saved · 2 remaining')).toBeVisible();
+				await view.unmount();
+				await render(Capture, { userId });
+				await expect.element(page.getByText('1 saved · 2 remaining')).toBeVisible();
+				await page.getByRole('button', { name: 'Save all', exact: true }).click();
+			}
+			await expect.element(page.getByText('2 saved · 1 remaining')).toBeVisible();
+			await expect.element(page.getByText(items[2].text, { exact: true })).toBeVisible();
+			expect(fetch.mock.calls.filter(([url]) => url === '/api/activity')).toHaveLength(2);
+			await page.getByRole('button', { name: 'Cancel reflection' }).click();
+			await page.getByRole('button', { name: 'Keep editing' }).click();
+			await expect.element(page.getByText(items[2].text, { exact: true })).toBeVisible();
+			await page.getByRole('button', { name: 'Cancel reflection' }).click();
+			await page.getByRole('button', { name: 'Discard draft' }).click();
+			await expect
+				.element(page.getByRole('textbox', { name: 'Your intention or activity' }))
+				.toHaveValue('');
+			expect(localStorage.getItem('compoundhabits:draft:' + userId)).toBeNull();
+		} finally {
+			localStorage.removeItem('compoundhabits:draft:' + userId);
+			vi.unstubAllGlobals();
 		}
-		await expect.element(page.getByText('2 saved · 1 remaining')).toBeVisible();
-		await expect.element(page.getByText(items[2].text, { exact: true })).toBeVisible();
-		expect(fetch.mock.calls.filter(([url]) => url === '/api/activity')).toHaveLength(2);
-	} finally {
-		localStorage.removeItem('compoundhabits:draft:' + userId);
-		vi.unstubAllGlobals();
 	}
-});
+);
