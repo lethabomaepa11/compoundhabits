@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ActionDialog from '#lib/components/custom/ActionDialog.svelte';
 	import SetbackReflection from '#lib/components/custom/SetbackReflection.svelte';
 	import { resolve } from '$app/paths';
 	import { ArrowLeft, Check, Sprout, ArrowUpRight } from '@lucide/svelte';
@@ -42,12 +43,14 @@
 				habitId={data.habit.id}
 				reminder={data.reminders.find((reminder) => reminder.habit_id === data.habit.id)}
 			/>
-			<ManualTracking
-				habits={data.habits}
-				fixedHabit={data.habit.id}
-				reminders={data.reminders}
-				targets={data.targets}
-			/>
+			<ActionDialog title="Log completion">
+				<ManualTracking
+					habits={data.habits}
+					fixedHabit={data.habit.id}
+					reminders={data.reminders}
+					targets={data.targets}
+				/>
+			</ActionDialog>
 			<section>
 				<div class="section-heading">
 					<h2>Your story so far <span>Recent 100 moments</span></h2>

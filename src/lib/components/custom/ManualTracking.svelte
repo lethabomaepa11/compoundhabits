@@ -9,7 +9,6 @@
 </script>
 
 <section id="manual-tracking" class="panel" aria-label="Manual tracking">
-	<h2 class="serif">Log a completion</h2>
 	{#each state.rows.filter((row) => row.due) as { habit, target, due } (habit.id)}
 		<div class="system-row">
 			<span
@@ -66,8 +65,8 @@
 	{/if}
 	{#if state.currentTarget}
 		<p>{state.currentTarget.points} reward points</p>
-		<details>
-			<summary>Adjust next target</summary>
+		<section aria-label="Next target">
+			<h3>Next target</h3>
 			<label class="form-field"
 				>Occurrences <input type="number" min="1" bind:value={state.nextTarget} /></label
 			>
@@ -82,7 +81,7 @@
 				onclick={state.saveNextTarget}>Save next target</button
 			>
 			<p role="status">{state.feedback.targetMessage}</p>
-		</details>
+		</section>
 	{/if}
 	<form onsubmit={state.submit}>
 		{#if !state.fixedHabit}
@@ -142,15 +141,12 @@
 				onclick={() => state.send('create')}>Create habit</button
 			>
 		{/if}
-		<details bind:open={state.draft.detailsOpen}>
-			<summary>Add a note or change the date</summary>
-			<label class="form-field"
-				>Note (optional) <input bind:value={state.draft.note} maxlength="2000" /></label
-			>
-			<label class="form-field"
-				>Date (defaults to today) <input type="date" bind:value={state.draft.date} /></label
-			>
-		</details>
+		<label class="form-field"
+			>Note (optional) <input bind:value={state.draft.note} maxlength="2000" /></label
+		>
+		<label class="form-field"
+			>Date (defaults to today) <input type="date" bind:value={state.draft.date} /></label
+		>
 		<button class="btn small" disabled={!state.canRecord}>Save completion</button>
 	</form>
 	{#if state.feedback.saved}

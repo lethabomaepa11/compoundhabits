@@ -31,16 +31,13 @@
 		<p>Group related habits around a goal.</p>
 	{/each}
 	{#if data.habits.length > 1}
-		<details class="panel">
-			<summary>Organize with AI</summary>
-			<SystemSuggestion systems={data.systems} />
-		</details>
+		<SystemSuggestion systems={data.systems} />
 	{/if}
 </main>
 
 <dialog
 	bind:this={dialog}
-	class="panel"
+	class="sheet-dialog"
 	aria-labelledby="system-wizard-heading"
 	oncancel={(event) => {
 		if (saving) event.preventDefault();
@@ -183,22 +180,6 @@
 </dialog>
 
 <style>
-	dialog {
-		position: fixed;
-		inset: 0;
-		margin: auto;
-		width: min(34rem, calc(100% - 2rem));
-		max-height: 85dvh;
-		overflow: auto;
-		background: var(--background);
-		color: var(--foreground);
-	}
-	dialog:not([open]) {
-		display: none;
-	}
-	dialog::backdrop {
-		background: rgb(15 30 20 / 55%);
-	}
 	fieldset {
 		margin-block: 1rem;
 	}

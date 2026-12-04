@@ -20,7 +20,6 @@ export type ManualTrackingProps = {
 
 export function createManualEntryState(props: () => ManualTrackingProps) {
 	const draft = $state({
-		detailsOpen: false,
 		selection: '',
 		name: '',
 		note: '',
@@ -36,7 +35,6 @@ export function createManualEntryState(props: () => ManualTrackingProps) {
 			const saved = JSON.parse(localStorage.getItem('compoundhabits:draft:' + owner) || 'null');
 			if (typeof saved?.text === 'string' && saved.text.trim()) {
 				draft.note = saved.text.slice(0, 2000);
-				draft.detailsOpen = true;
 			}
 		} catch {
 			// Manual entry also works when browser storage is unavailable.
