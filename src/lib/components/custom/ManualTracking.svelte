@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SaveCelebration from './SaveCelebration.svelte';
 	import {
 		createManualEntryState,
 		type ManualTrackingProps
@@ -156,9 +157,10 @@
 		<button class="btn small" disabled={!state.canRecord}>Save completion</button>
 	</form>
 	{#if state.feedback.saved}
-		<p role="status">
-			Completion saved. <time datetime={state.feedback.savedDate}>{state.feedback.savedDate}</time>
-		</p>
+		<SaveCelebration habit={state.feedback.createdHabit}>
+			{state.feedback.createdHabit ? 'Habit and first completion saved.' : 'Completion saved.'}
+			<time datetime={state.feedback.savedDate}>{state.feedback.savedDate}</time>
+		</SaveCelebration>
 		<button
 			class="btn secondary small"
 			disabled={state.feedback.busy}
@@ -167,6 +169,8 @@
 		<button class="btn secondary small" disabled={state.feedback.busy} onclick={state.addAnother}
 			>Add another</button
 		>
+	{:else if state.feedback.createdHabit}
+		<SaveCelebration habit>Habit created.</SaveCelebration>
 	{/if}
 	{#if state.feedback.error}<p role="alert">{state.feedback.error}</p>{/if}
 </section>

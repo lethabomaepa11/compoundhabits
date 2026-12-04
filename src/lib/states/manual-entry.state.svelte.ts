@@ -43,6 +43,7 @@ export function createManualEntryState(props: () => ManualTrackingProps) {
 		error: '',
 		saved: '',
 		savedDate: '',
+		createdHabit: false,
 		smallerAction: '',
 		targetMessage: ''
 	});
@@ -160,6 +161,7 @@ export function createManualEntryState(props: () => ManualTrackingProps) {
 	) {
 		if (feedback.busy) return;
 		feedback.busy = true;
+		feedback.createdHabit = false;
 		feedback.error = '';
 		const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 		const today = dateKey(new Date(), timeZone);
@@ -205,10 +207,14 @@ export function createManualEntryState(props: () => ManualTrackingProps) {
 			if (action === 'record') {
 				feedback.saved = result.id;
 				feedback.savedDate = completion.date;
+				feedback.createdHabit = !('id' in habit);
 				requestId = '';
 			}
 			if (action === 'undo') feedback.saved = '';
-			if (action === 'create') draft.selection = result.id;
+			if (action === 'create') {
+				draft.selection = result.id;
+				feedback.createdHabit = true;
+			}
 			await invalidate('app:habits');
 		} catch (cause) {
 			feedback.error = cause instanceof Error ? cause.message : 'Could not save. Try again.';
@@ -241,6 +247,7 @@ export function createManualEntryState(props: () => ManualTrackingProps) {
 	}
 	function addAnother() {
 		feedback.saved = '';
+		feedback.createdHabit = false;
 	}
 	return {
 		draft,

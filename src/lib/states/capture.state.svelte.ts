@@ -6,6 +6,7 @@ import type { Preview } from '#lib/types/habits.js';
 export function createCaptureState(props: () => { userId: string; expanded: boolean }) {
 	const model = $state({
 		savedMessage: '',
+		savedHabit: false,
 		inputText: '',
 		replyText: '',
 		replyRequestId: '',
@@ -202,6 +203,8 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 			if (!response.ok)
 				throw new Error(data.message || 'Could not save just yet. Please try again.');
 			const kind = model.preview.proposal.type;
+			model.savedHabit =
+				kind === 'habit' || (kind === 'activity' && model.selectedHabit === '__new__');
 			model.savedMessage =
 				kind === 'activity'
 					? 'Activity saved to your journal.'
@@ -251,6 +254,9 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 		save,
 		get savedMessage() {
 			return model.savedMessage;
+		},
+		get savedHabit() {
+			return model.savedHabit;
 		},
 		set savedMessage(value: typeof model.savedMessage) {
 			model.savedMessage = value;
