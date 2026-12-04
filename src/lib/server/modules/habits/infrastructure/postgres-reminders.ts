@@ -6,6 +6,7 @@ export type HabitReminder = {
 	time: string;
 	weekdays: number[];
 	due: boolean;
+	pending_today: boolean;
 	scheduled_on: string;
 };
 

@@ -137,10 +137,10 @@
 				</section>
 			</div>
 			<aside class="side-column" aria-label="Your progress">
-				{#if data.reminders.some((reminder) => reminder.due)}
+				{#if data.reminders.some((reminder) => reminder.pending_today)}
 					<section class="panel">
 						<h2 class="panel-title">Due today</h2>
-						{#each data.habits.filter( (habit) => data.reminders.some((reminder) => reminder.habit_id === habit.id && reminder.due) ) as habit (habit.id)}
+						{#each data.habits.filter( (habit) => data.reminders.some((reminder) => reminder.habit_id === habit.id && reminder.pending_today) ) as habit (habit.id)}
 							<a class="system-row" href={resolve('/(app)/habit/[slug]', { slug: habit.id })}
 								>{habit.name}</a
 							>

@@ -59,6 +59,7 @@ export const POST: RequestHandler = async (event) => {
 		input.keys.auth,
 		input.timeZone
 	]);
+	event.cookies.set('habit-time-zone', input.timeZone, { path: '/', maxAge: 31536000 });
 	return json({ success: true });
 };
 
