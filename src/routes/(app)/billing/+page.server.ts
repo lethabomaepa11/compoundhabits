@@ -1,5 +1,5 @@
 import { fail, redirect, type RequestEvent } from '@sveltejs/kit';
-import { billingStatus } from '#lib/server/billing.js';
+import { billingStatus, hostedUrl } from '#lib/server/billing.js';
 import { waitlistStatus } from '#lib/server/waitlist.js';
 import type { Actions, PageServerLoad } from './$types';
 export const load: PageServerLoad = async ({ locals, depends }) => {
@@ -35,7 +35,7 @@ function billingAction(
 		} catch {
 			return fail(502, { message: 'Could not complete the billing request. Please try again.' });
 		}
-		if (result.url) redirect(303, result.url);
+		if (result.url) redirect(303, hostedUrl(result.url), { external: true });
 		return { message };
 	};
 }
