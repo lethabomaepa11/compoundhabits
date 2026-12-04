@@ -56,10 +56,12 @@ export const load: PageServerLoad = async ({ locals, cookies, url }) => {
 			benefit: string;
 			coaching: z.infer<typeof coachingSchema> | null;
 		}>(select_reflections, [owner, frequency, period.start]),
-		getDB().query<{ frequency: string; period_start: string; notes: string }>(
-			select_reflections_2,
-			[owner]
-		)
+		getDB().query<{
+			frequency: string;
+			period_start: string;
+			notes: string;
+			coaching: z.infer<typeof coachingSchema> | null;
+		}>(select_reflections_2, [owner])
 	]);
 	return {
 		frequency,

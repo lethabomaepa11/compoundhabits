@@ -78,6 +78,8 @@
 				<details>
 					<summary>{reflection.frequency} · {reflection.period_start}</summary>
 					<p>{reflection.notes || 'Reflection saved.'}</p>
+					{#if reflection.coaching}<p>{reflection.coaching.pattern}</p>
+						<p>Experiment: {reflection.coaching.experiment}</p>{/if}
 				</details>
 			{/each}
 		</section>

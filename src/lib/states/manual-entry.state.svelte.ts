@@ -73,6 +73,8 @@ export function createManualEntryState(props: () => ManualTrackingProps) {
 			[item.name, ...(item.aliases ?? [])].some((name) => name.toLowerCase() === key)
 		);
 		draft.selection = exact.length === 1 ? exact[0].id : '';
+		if (draft.selection)
+			page = Math.floor(matching.findIndex((habit) => habit.id === draft.selection) / pageSize);
 		draft.name = key && exact.length === 0 ? value : '';
 	}
 	const habitId = $derived(fixedHabit || draft.selection);
