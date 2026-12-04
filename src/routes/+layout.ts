@@ -1,4 +1,6 @@
-import { injectAnalytics } from '@vercel/analytics/sveltekit';
-import { dev } from '$app/env';
+import { inject } from '@vercel/analytics';
+import { browser, dev } from '$app/env';
 
-injectAnalytics({ mode: dev ? 'development' : 'production' });
+if (browser) {
+	inject({ mode: dev ? 'development' : 'production' });
+}
