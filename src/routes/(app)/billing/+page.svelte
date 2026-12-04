@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Check, ArrowUpRight, LoaderCircle } from '@lucide/svelte';
 	import { createBillingState } from '#lib/states/billing.state.svelte.js';
-	let { data } = $props();
+	let { data, form } = $props();
 	const state = createBillingState();
 </script>
 
@@ -15,16 +15,18 @@
 		</p>{:else if data.billing.testMode}<p class="billing-notice">
 			Test checkout only. No real payment is collected.
 		</p>{/if}
-	{#if state.message}<p class="billing-notice" role="status">{state.message}</p>{/if}
+	{#if state.message || form?.message}<p class="billing-notice" role="status">
+			{state.message || form?.message}
+		</p>{/if}
 	{#if state.busy}<p role="status">
 			<LoaderCircle size={16} class="spinner" />Connecting securely...
 		</p>{/if}
-	{#if state.reference && !data.billing.pro}<button
-			class="text-link"
-			disabled={state.busy}
-			onclick={() => state.action('verify', state.reference || undefined)}
-			>Check payment again</button
-		>{/if}
+	{#if state.reference && !data.billing.pro}<form method="POST" action="?/verify">
+			<input type="hidden" name="reference" value={state.reference} /><button
+				class="text-link"
+				disabled={state.busy}>Check payment again</button
+			>
+		</form>{/if}
 	<div class="plan-grid">
 		<section class="release-note">
 			<p class="eyebrow">Free</p>
@@ -56,27 +58,26 @@
 					{#if data.waitlist.joined}<p role="status">
 							<Check size={16} />You're on the Pro waitlist.
 						</p>
-						<button
-							class="text-link"
-							disabled={state.busy}
-							onclick={() => state.updateWaitlist(false)}>Leave waitlist</button
-						>
-					{:else}<button
-							class="btn"
-							disabled={state.busy}
-							onclick={() => state.updateWaitlist(true)}
-							>I'm interested at R49/month <ArrowUpRight size={15} /></button
-						>{/if}
+						<form method="POST" action="?/leave">
+							<button class="text-link" disabled={state.busy}>Leave waitlist</button>
+						</form>
+					{:else}<form method="POST" action="?/join">
+							<button class="btn" disabled={state.busy}
+								>I'm interested at R49/month <ArrowUpRight size={15} /></button
+							>
+						</form>{/if}
 					<p class="muted">
 						Join the waitlist to show your interest in Pro at R49/month. No card, payment or
 						subscription. You can leave at any time. Your interest is linked to your account.
 					</p>
 				</div>
-			{:else}<button class="btn" disabled={state.busy} onclick={() => state.action('checkout')}
-					>{data.billing.testMode ? 'Try test checkout' : 'Subscribe for R49/month'}<ArrowUpRight
-						size={15}
-					/></button
-				>{/if}
+			{:else}<form method="POST" action="?/checkout">
+					<button class="btn" disabled={state.busy}
+						>{data.billing.testMode ? 'Try test checkout' : 'Subscribe for R49/month'}<ArrowUpRight
+							size={15}
+						/></button
+					>
+				</form>{/if}
 		</section>
 	</div>
 
@@ -110,11 +111,9 @@
 					dateStyle: 'long',
 					timeZone: 'Africa/Johannesburg'
 				}).format(new Date(data.billing.paidUntil))}.
-			</p>{/if}{#if data.billing.canManage}<button
-				class="btn secondary"
-				disabled={state.busy}
-				onclick={() => state.action('manage')}>Manage or cancel subscription</button
-			>{/if}
+			</p>{/if}{#if data.billing.canManage}<form method="POST" action="?/manage">
+				<button class="btn secondary" disabled={state.busy}>Manage or cancel subscription</button>
+			</form>{/if}
 		<p class="muted">
 			Pro renews monthly at R49 until cancelled. Cancellation stops future renewals; paid access
 			continues through the paid period. Your journal stays readable on Free. Capture allowances
