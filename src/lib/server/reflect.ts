@@ -21,8 +21,8 @@ export function splitReflection(text: string, timeZone: string) {
 		instructions: `Separate this daily reflection into independent items for review.
 Return JSON only: {"items":[{"kind":"completed"|"setback"|"habit"|"plan","text":"..."}]}.
 Today is ${localDate(timeZone)} in the user's timezone.
-Use one item per distinct action, even when a sentence contains several. Preserve timing, amounts,
-units, named systems, and explicitly stated barriers. Keep the original order. Inherit the date
+Use one item per distinct action, even when actions share a sentence, time, or system. "I woke up at 7 and drank a glass of water" is TWO completed items: waking up and drinking water. Put them in separate objects, never a combined object. Preserve timing, amounts,
+units, named systems, and explicitly stated barriers. Keep source order across categories instead of grouping by kind. Inherit the date
 from the surrounding text when clear, and include it in each item's wording. Never invent a date.
 Use completed for actions already done, setback for explicit misses or unmet targets, habit for
 explicit recurring intentions, and plan for future one-off tasks. A walk taken today and an
