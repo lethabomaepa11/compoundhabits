@@ -1,6 +1,6 @@
 <script lang="ts">
 	import '../app.css';
-	import { asset } from '$app/paths';
+	import { asset, resolve } from '$app/paths';
 	import PwaManager from '#lib/components/custom/PwaManager.svelte';
 	import { ModeWatcher } from 'mode-watcher';
 	import { Toaster } from '#lib/components/ui/sonner/index.js';
@@ -22,3 +22,5 @@
 <PwaManager />
 
 {@render children()}
+
+<footer class="page-footnote"><a href={resolve('/terms')}>Terms and Conditions</a></footer>

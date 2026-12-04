@@ -21,3 +21,6 @@ export const load: PageServerLoad = async ({ locals, params, depends }) => {
 	]);
 	return { habit: habit.rows[0], activities: activities.rows };
 };
+
+import { saveDetails } from '#lib/server/modules/habits/application/edit-details.js';
+export const actions = { details: saveDetails('editHabit') };

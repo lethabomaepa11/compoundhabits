@@ -5,7 +5,6 @@ import { dateKey, daySeries } from '#lib/progress.js';
 export function createTodayState(props: () => { data: PageData }) {
 	const model = $state({
 		today: new Date().toISOString().slice(0, 10),
-		search: '',
 		journalFilter: 'all'
 	});
 
@@ -19,9 +18,6 @@ export function createTodayState(props: () => { data: PageData }) {
 
 	const maxCount = $derived(Math.max(1, ...week.map((day) => day.count)));
 
-	const habits = $derived(
-		data.habits.filter((habit) => habit.name.toLowerCase().includes(model.search.toLowerCase()))
-	);
 
 	const activities = $derived(
 		data.activities.filter(
@@ -38,12 +34,6 @@ export function createTodayState(props: () => { data: PageData }) {
 		},
 		set today(value: typeof model.today) {
 			model.today = value;
-		},
-		get search() {
-			return model.search;
-		},
-		set search(value: typeof model.search) {
-			model.search = value;
 		},
 		get journalFilter() {
 			return model.journalFilter;
@@ -62,9 +52,6 @@ export function createTodayState(props: () => { data: PageData }) {
 		},
 		get maxCount() {
 			return maxCount;
-		},
-		get habits() {
-			return habits;
 		},
 		get activities() {
 			return activities;

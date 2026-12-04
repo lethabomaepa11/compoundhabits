@@ -1,19 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import {
-		ArrowUpRight,
-		ArrowRight,
-		Plus,
-		Sprout,
-		Sparkles,
-		Check,
-		Search,
-		Layers,
-		MoveUpRight
-	} from '@lucide/svelte';
-	import HabitInputText from '#lib/components/custom/HabitInputText.svelte';
-	import ManualTracking from '#lib/components/custom/ManualTracking.svelte';
-	import SystemSuggestion from '#lib/components/custom/SystemSuggestion.svelte';
+	import { ArrowRight, Check, Sparkles } from '@lucide/svelte';
 	import GrowthArt from '#lib/components/custom/GrowthArt.svelte';
 	import { habitTone, readableDate } from '#lib/progress.js';
 	import { createTodayState } from '#lib/states/today.state.svelte.js';
@@ -88,80 +75,11 @@
 {:else}
 	<main>
 		<div class="page-heading">
-			<div>
-				<p class="eyebrow">Your everyday, a little more intentional</p>
-				<h1 class="serif">Today</h1>
-				<p>A small step today is still a step forward. What will yours be?</p>
-			</div>
-			<p class="heading-date">A fresh page. A little possibility.</p>
+			<h1 class="serif">Overview</h1>
+			<a class="btn secondary" href={resolve('/(app)/review')}>Reflect on your progress <ArrowRight size={15} /></a>
 		</div>
 		<div class="dashboard-grid">
 			<div class="main-column">
-				<ManualTracking
-					habits={data.habits}
-					targets={data.targets}
-					ai={data.ai?.active}
-					reminders={data.reminders}
-				/>
-				{#if data.ai?.active}
-					<p class="muted">
-						AI access until {new Intl.DateTimeFormat('en-ZA', {
-							dateStyle: 'medium',
-							timeZone: 'UTC'
-						}).format(new Date(data.ai.until))}.
-					</p>
-					<HabitInputText userId={data.profile?.id || ''} />
-				{/if}
-				<section id="habits">
-					<div class="section-heading">
-						<h2>Your growing habits <span>{data.habits.length}</span></h2>
-						<a class="text-link" href="#manual-tracking"><Plus size={13} />Add a habit</a>
-					</div>
-					{#if data.habits.length > 4}<label class="search-field"
-							><Search size={15} /><input
-								aria-label="Find a habit"
-								placeholder="Find a habit…"
-								bind:value={state.search}
-							/></label
-						>{/if}
-					<div class="habit-grid">
-						{#each state.habits as habit (habit.id)}<a
-								class="habit-card {habitTone(habit.name)}"
-								href={resolve('/(app)/habit/[slug]', { slug: habit.id })}
-								><div class="habit-card-top">
-									<span class="habit-icon"><Sprout size={18} /></span><ArrowUpRight
-										size={15}
-										class="muted"
-									/>
-								</div>
-								<h3>{habit.name}</h3>
-								<p class="habit-description">
-									{habit.description || 'One small action, one day at a time.'}
-								</p>
-								<div class="habit-card-footer">
-									<span class="habit-count"
-										>{habit.activity_count || 0}
-										{(habit.activity_count || 0) === 1 ? 'moment' : 'moments'} logged</span
-									><span
-										>{data.systems.find((system) => system.id === habit.system_id)?.name ||
-											'Personal'}</span
-									>
-								</div></a
-							>
-						{:else}{#if state.search}<div class="journal-empty">
-									No habits match “{state.search}”. Try another name.
-								</div>{:else}<div class="habit-empty">
-									<Sprout size={35} />
-									<div>
-										<h3 class="serif">Start with one small thing.</h3>
-										<p>
-											Try “I want to read for 20 minutes each evening.”<br />Your first habit is
-											just a sentence away.
-										</p>
-									</div>
-								</div>{/if}{/each}
-					</div>
-				</section>
 				<section id="journal">
 					<div class="section-heading">
 						<h2>The little wins <span>Your activity journal</span></h2>
@@ -200,8 +118,8 @@
 								<Sparkles size={19} style="color:#829966;margin-bottom:10px" />
 								<p>
 									{state.journalFilter === 'today'
-										? 'A fresh page for today. Your next little win belongs here.'
-										: 'This is where your small actions become a bigger story. Log your first moment above.'}
+										? 'No entries recorded today.'
+										: 'Your completed entries will appear here.'}
 								</p>
 							</div>{/each}
 					</div>
@@ -247,42 +165,6 @@
 							<strong>{data.habits.length}</strong><span>Growing habits</span>
 						</div>
 					</div>
-				</section>
-				<section class="growth-panel">
-					<p class="eyebrow">A gentle reminder</p>
-					<h2>Good things<br />take a little<br />growing.</h2>
-					<p>Some days, showing up is the whole achievement. That counts, too.</p>
-					<GrowthArt />
-				</section>
-				<section class="panel" id="systems">
-					{#if data.ai?.active && data.habits.length > 1}<SystemSuggestion
-							systems={data.systems}
-						/>{/if}
-					<div class="panel-header">
-						<h2 class="panel-title">The bigger picture</h2>
-						<Layers size={15} class="muted" />
-					</div>
-					{#each data.systems as system (system.id)}<a
-							class="system-row"
-							href={resolve('/(app)/systems/[systemId]', { systemId: system.id })}
-						>
-							<span class="system-dot"></span>
-							<div style="flex:1;min-width:0">
-								<p style="overflow-wrap:anywhere">{system.name}</p>
-								<span
-									>{data.habits.filter((habit) => habit.system_id === system.id).length} habits · {system.category}</span
-								>
-							</div>
-						</a>{:else}<p
-							style="font-size:11px;line-height:1.8;color:var(--muted-foreground);margin-top:15px"
-						>
-							Systems bring related habits together. Try “Create a wellbeing system” in your next
-							entry.
-						</p>{/each}<a
-						class="text-link"
-						style="margin-top:17px;font-size:10px"
-						href="#manual-tracking">Plant a new intention <MoveUpRight size={12} /></a
-					>
 				</section>
 			</aside>
 		</div>
