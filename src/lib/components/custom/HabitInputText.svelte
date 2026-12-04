@@ -2,8 +2,12 @@
 	import { ArrowUpRight, Check, LoaderCircle, Pencil, WifiOff, ShieldCheck } from '@lucide/svelte';
 	import { createCaptureState } from '#lib/states/capture.state.svelte.js';
 	import SaveCelebration from './SaveCelebration.svelte';
-	let { userId = '', expanded = false }: { userId?: string; expanded?: boolean } = $props();
-	const state = createCaptureState(() => ({ userId, expanded }));
+	let {
+		userId = '',
+		expanded = false,
+		manual = false
+	}: { userId?: string; expanded?: boolean; manual?: boolean } = $props();
+	const state = createCaptureState(() => ({ userId, expanded, manual }));
 </script>
 
 <section id="capture" aria-label="Add an entry" aria-busy={state.busy} class:expanded>
@@ -148,14 +152,17 @@
 							/>Offline. Keep writing; review when you reconnect.{:else}<ShieldCheck
 								size={11}
 								style="display:inline;margin-right:4px"
-							/>Your words. You review before saving. <kbd>⌘ / Ctrl ↵</kbd>{/if}</span
+							/>{manual
+								? 'Choose a habit and save your entry manually.'
+								: 'Your words. You review before saving.'} <kbd>⌘ / Ctrl ↵</kbd>{/if}</span
 					><button
 						type="submit"
 						class="btn small"
 						disabled={state.busy || !state.online || state.inputText.trim().length < 4}
-						>{#if state.busy}<LoaderCircle size={14} class="spinner" />One moment{:else}Review entry <ArrowUpRight
-								size={14}
-							/>{/if}</button
+						>{#if state.busy}<LoaderCircle size={14} class="spinner" />One moment{:else}{manual
+								? 'Continue manually'
+								: 'Review entry'}
+							<ArrowUpRight size={14} />{/if}</button
 					>
 				</div>
 			</form>

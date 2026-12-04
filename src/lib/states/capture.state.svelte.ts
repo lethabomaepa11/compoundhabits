@@ -1,9 +1,12 @@
-import { invalidate } from '$app/navigation';
+import { goto, invalidate } from '$app/navigation';
+import { resolve } from '$app/paths';
 import { onMount, tick } from 'svelte';
 import { toast } from 'svelte-sonner';
 import type { Preview } from '#lib/types/habits.js';
 
-export function createCaptureState(props: () => { userId: string; expanded: boolean }) {
+export function createCaptureState(
+	props: () => { userId: string; expanded: boolean; manual: boolean }
+) {
 	const model = $state({
 		savedMessage: '',
 		savedHabit: false,
@@ -154,6 +157,17 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 		model.busy = true;
 		model.message = '';
 		model.savedMessage = '';
+		if (props().manual) {
+			try {
+				localStorage.setItem(storageKey, JSON.stringify({ text: model.inputText }));
+				await goto(resolve('/(app)/capture') + '?mode=manual');
+			} catch {
+				model.message = 'Could not carry your draft to manual entry. Your text is still here.';
+			} finally {
+				model.busy = false;
+			}
+			return;
+		}
 		model.requestId ||= crypto.randomUUID();
 		try {
 			const response = await fetch('/api/process-flow', {

@@ -77,16 +77,14 @@
 	<main>
 		<div class="page-heading">
 			<h1 class="serif">Overview</h1>
-			<a class="btn secondary" href={resolve('/(app)/review')}>Reflect on your progress <ArrowRight size={15} /></a>
+			<a class="btn secondary" href={resolve('/(app)/review')}
+				>Reflect on your progress <ArrowRight size={15} /></a
+			>
 		</div>
 		<section class="desktop-entry" aria-labelledby="quick-entry-heading">
 			<h2 id="quick-entry-heading">Add an entry</h2>
-			{#if data.ai?.active}
-				<HabitInputText userId={data.profile?.id || ''} />
-				<a class="text-link" href={resolve('/(app)/capture') + '?mode=manual'}>Add manually</a>
-			{:else}
-				<a class="btn small" href={resolve('/(app)/capture') + '?mode=manual'}>Log an entry</a>
-			{/if}
+			<HabitInputText userId={data.profile?.id || ''} manual={!data.ai?.active} />
+			<a class="text-link" href={resolve('/(app)/capture') + '?mode=manual'}>Add manually</a>
 		</section>
 		<div class="dashboard-grid">
 			<div class="main-column">
