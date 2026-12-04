@@ -23,7 +23,8 @@ export const PRO_PRICE = 4900;
 export const billingReady = () =>
 	env.BILLING_ENABLED === 'true' &&
 	/^sk_(test|live)_/.test(env.PAYSTACK_SECRET_KEY) &&
-	env.PAYSTACK_WEBHOOK_SECRET.startsWith('whsec_') &&
+	(env.PAYSTACK_WEBHOOK_SECRET.startsWith('whsec_') ||
+		(!env.PAYSTACK_WEBHOOK_SECRET && env.PAYSTACK_SECRET_KEY.startsWith('sk_test_'))) &&
 	env.PAYSTACK_PLAN_CODE.startsWith('PLN_');
 export const billingTestMode = () => env.PAYSTACK_SECRET_KEY.startsWith('sk_test_');
 export async function paystack(path: string, body?: unknown): Promise<unknown> {

@@ -1,5 +1,11 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
+export function verifyTestWebhook(raw: Uint8Array, signature: string, secret: string) {
+	if (!secret.startsWith('sk_test_') || !/^[a-f0-9]{128}$/.test(signature)) return false;
+	const expected = createHmac('sha512', secret).update(raw).digest();
+	return timingSafeEqual(expected, Buffer.from(signature, 'hex'));
+}
+
 export function verifyWebhook(raw: Uint8Array, header: string, secret: string, now = Date.now()) {
 	if (!secret.startsWith('whsec_')) return false;
 	const parts = header.split(',').map((part) => part.trim());

@@ -2,7 +2,7 @@ import update_billing_payments from './sql/server/update_billing_payments.sql?ra
 import { error, json } from '@sveltejs/kit';
 import { z } from 'zod';
 import { env } from '#lib/server/env.js';
-import { verifyWebhook } from '#lib/server/payment-validation.js';
+import { verifyTestWebhook, verifyWebhook } from '#lib/server/payment-validation.js';
 import { billingReady, verifyPayment, syncSubscription, paystack } from '#lib/server/billing.js';
 import { getDB } from '#lib/server/db.js';
 import type { RequestHandler } from './$types';
@@ -10,14 +10,18 @@ export const POST: RequestHandler = async ({ request }) => {
 	if (!billingReady()) error(503, 'Billing is not configured.');
 	const raw = new Uint8Array(await request.arrayBuffer());
 	if (raw.byteLength > 1000000) error(413, 'Payload too large.');
-	if (
-		!verifyWebhook(
+	const verified = env.PAYSTACK_WEBHOOK_SECRET
+		? verifyWebhook(
 			raw,
 			request.headers.get('paystack-signature') || '',
 			env.PAYSTACK_WEBHOOK_SECRET
 		)
-	)
-		error(401, 'Invalid signature.');
+		: verifyTestWebhook(
+			raw,
+			request.headers.get('x-paystack-signature') || '',
+			env.PAYSTACK_SECRET_KEY
+		);
+	if (!verified) error(401, 'Invalid signature.');
 	const payload = z
 		.object({ event: z.string(), data: z.record(z.string(), z.unknown()) })
 		.parse(JSON.parse(new TextDecoder().decode(raw)));

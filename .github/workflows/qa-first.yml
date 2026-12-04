@@ -1,0 +1,22 @@
+name: QA promotion
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  qa-first:
+    name: Promote from QA
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check promotion source
+        env:
+          HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          if [[ "$HEAD_BRANCH" != qa || "$HEAD_REPOSITORY" != "$GITHUB_REPOSITORY" ]]; then
+            echo "::error::Merge your changes into qa first. Open the promotion PR from this repository's qa branch."
+            exit 1
+          fi
