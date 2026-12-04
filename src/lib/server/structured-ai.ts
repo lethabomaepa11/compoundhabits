@@ -86,7 +86,12 @@ export async function structuredAi<T>(request: JsonRequest<T>): Promise<T> {
 			const status = (cause as { status?: number } | null)?.status;
 			if (status === 429 || status === 402 || status === 503)
 				unavailableUntil[provider] = Date.now() + 60_000;
-			console.warn('AI attempt failed', { task: request.task, provider, status });
+			console.warn('AI attempt failed', {
+				task: request.task,
+				provider,
+				status,
+				errorType: cause instanceof Error ? cause.name : undefined
+			});
 		}
 	}
 	throw new Error('AI is temporarily unavailable');
