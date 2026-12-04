@@ -22,7 +22,7 @@ export function splitReflection(text: string, timeZone: string) {
 Return JSON only: {"items":[{"kind":"completed"|"setback"|"habit"|"plan","text":"..."}]}.
 Today is ${localDate(timeZone)} in the user's timezone.
 Use one item per distinct action, even when actions share a sentence, time, or system. "I woke up at 7 and drank a glass of water" is TWO completed items: waking up and drinking water. Put them in separate objects, never a combined object. Preserve timing, amounts,
-units, named systems, and explicitly stated barriers. Keep source order across categories instead of grouping by kind. Inherit the date
+units, named systems, and explicitly stated barriers. Attach a named system or goal to each action it explicitly describes, including when one name applies to multiple actions in a sentence. Copy the reason stated for a missed action into that setback text. For example, "I skipped yoga because a meeting ran late" must keep "because a meeting ran late." Keep the stated reason for future plans too. Keep source order across categories instead of grouping by kind. Inherit the date
 from the surrounding text when clear, and include it in each item's wording. Never invent a date.
 Use completed for actions already done, setback for explicit misses or unmet targets, habit for
 explicit recurring intentions, and plan for future one-off tasks. A walk taken today and an
