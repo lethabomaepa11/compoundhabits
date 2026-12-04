@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import { ArrowRight, Check, Sparkles } from '@lucide/svelte';
 	import GrowthArt from '#lib/components/custom/GrowthArt.svelte';
+	import HabitInputText from '#lib/components/custom/HabitInputText.svelte';
 	import { habitTone, readableDate } from '#lib/progress.js';
 	import { createTodayState } from '#lib/states/today.state.svelte.js';
 	let { data } = $props();
@@ -78,6 +79,15 @@
 			<h1 class="serif">Overview</h1>
 			<a class="btn secondary" href={resolve('/(app)/review')}>Reflect on your progress <ArrowRight size={15} /></a>
 		</div>
+		<section class="desktop-entry" aria-labelledby="quick-entry-heading">
+			<h2 id="quick-entry-heading">Add an entry</h2>
+			{#if data.ai?.active}
+				<HabitInputText userId={data.profile?.id || ''} />
+				<a class="text-link" href={resolve('/(app)/capture') + '?mode=manual'}>Add manually</a>
+			{:else}
+				<a class="btn small" href={resolve('/(app)/capture') + '?mode=manual'}>Log an entry</a>
+			{/if}
+		</section>
 		<div class="dashboard-grid">
 			<div class="main-column">
 				<section id="journal">
@@ -171,3 +181,19 @@
 		<p class="page-footnote">A little better. A little kinder. A little more you.</p>
 	</main>
 {/if}
+
+<style>
+	.desktop-entry {
+		margin-bottom: 1.5rem;
+	}
+
+	.desktop-entry h2 {
+		margin-bottom: 0.5rem;
+	}
+
+	@media (max-width: 650px) {
+		.desktop-entry {
+			display: none;
+		}
+	}
+</style>

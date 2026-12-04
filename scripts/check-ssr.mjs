@@ -95,7 +95,9 @@ try {
 			assert.ok(html.includes('aria-current="page"'));
 		if (path === '/') {
 			assert.ok(html.includes('Reflect on your progress'));
-			assert.doesNotMatch(html, /id="manual-tracking"|class="capture-input"/);
+			assert.ok(html.includes('id="quick-entry-heading"'));
+			assert.ok(html.includes('class="capture-input"'));
+			assert.doesNotMatch(html, /id="manual-tracking"/);
 		}
 		if (path === '/capture') {
 			assert.ok(html.includes('class="capture-input"'));
