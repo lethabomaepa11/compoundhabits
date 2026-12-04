@@ -31,3 +31,15 @@ it('records one completion without text and can undo it', async () => {
 	}
 });
 
+
+it('shows a unique exact match even when twenty partial matches precede it', async () => {
+	const habits = Array.from({ length: 20 }, (_, index) => ({
+		id: String(index),
+		name: 'Read chapter ' + (index + 1)
+	}));
+	habits.push({ id: 'reading', name: 'Read' });
+	render(ManualTracking, { habits });
+	await page.getByRole('textbox', { name: 'Find a habit' }).fill('Read');
+	await expect.element(page.getByRole('combobox', { name: 'Habit', exact: true })).toHaveValue('reading');
+	await expect.element(page.getByText('Page 2 of 2')).toBeVisible();
+});
