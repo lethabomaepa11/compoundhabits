@@ -15,7 +15,8 @@ export const load: PageServerLoad = ({ locals }) => {
 
 const name = z.string().trim().min(1).max(120);
 const wizard = z.object({
-	name,
+	name: z.string().trim().max(120),
+	systemId: z.uuid().nullable().default(null),
 	description: z.string().trim().max(2000),
 	existing: z
 		.array(z.object({ id: z.uuid(), current: z.uuid().nullable() }))
@@ -45,7 +46,8 @@ export const actions = {
 			return fail(400, { message: 'Check the system details and try again.' });
 		}
 		const parsed = wizard.safeParse(input);
-		if (!parsed.success) return fail(400, { message: 'Check the names and habit targets.' });
+		if (!parsed.success || (!parsed.data.systemId && !parsed.data.name))
+			return fail(400, { message: 'Check the names and habit targets.' });
 		const day = localDate('UTC');
 		let today = day;
 		try {

@@ -10,18 +10,12 @@
 
 <section id="manual-tracking" class="panel" aria-label="Manual tracking">
 	<h2 class="serif">Log a completion</h2>
-	{#each state.rows as { habit, target, due, label } (habit.id)}
+	{#each state.rows.filter((row) => row.due) as { habit, target, due } (habit.id)}
 		<div class="system-row">
 			<span
 				>{habit.name}{#if target}
 					· {target.completed} of {target.occurrences} this {target.frequency}{#if target.streak > 1}
 						· {target.streak} {target.frequency}s running{/if}{/if}</span
-			>
-			<button
-				class="btn secondary small"
-				disabled={!state.canRecord}
-				aria-label={label}
-				onclick={() => state.send('record', habit.id, due?.scheduled_on)}>Done</button
 			>
 			{#if due}
 				<button
@@ -90,75 +84,75 @@
 			<p role="status">{state.feedback.targetMessage}</p>
 		</details>
 	{/if}
-	<details open={(!state.matching.length && !state.fixedHabit) || !!state.draft.note}>
-		<summary>Add details or create a habit</summary>
-		<form onsubmit={state.submit}>
-			{#if !state.fixedHabit}
-				<label class="form-field"
-					>Find a habit
-					<input
-						value={state.draft.search}
-						oninput={(event) => state.matchHabit(event.currentTarget.value)}
-						maxlength="120"
-					/>
-				</label>
-				<label class="form-field"
-					>Habit
-					<select bind:value={state.draft.selection}>
-						<option value="">New habit</option>
-						{#each state.matching as habit (habit.id)}
-							<option value={habit.id}>{habit.name}</option>
-						{/each}
-					</select>
-				</label>
-			{/if}{#if !state.habitId}
-				<label class="form-field"
-					>Habit name <input required bind:value={state.draft.name} maxlength="120" /></label
-				>
-				{#if state.ai}
-					<button
-						class="btn secondary small"
-						type="button"
-						disabled={!state.canCoach}
-						onclick={state.coach}>Suggest a small action with AI</button
-					>
-					{#if state.feedback.smallerAction}<button
-							class="btn secondary small"
-							type="button"
-							onclick={state.useSmallerAction}
-							>Use smaller step · {state.feedback.smallerAction}</button
-						>{/if}
-				{/if}
-				<label class="form-field"
-					>How many times? <input
-						type="number"
-						min="1"
-						required
-						bind:value={state.draft.occurrences}
-					/></label
-				>
-				<label class="form-field"
-					>Period
-					<select bind:value={state.draft.frequency}
-						><option value="week">Per week</option><option value="month">Per month</option></select
-					>
-				</label>
+	<form onsubmit={state.submit}>
+		{#if !state.fixedHabit}
+			<label class="form-field"
+				>Find a habit
+				<input
+					value={state.draft.search}
+					oninput={(event) => state.matchHabit(event.currentTarget.value)}
+					maxlength="120"
+				/>
+			</label>
+			<label class="form-field"
+				>Habit
+				<select bind:value={state.draft.selection}>
+					<option value="">New habit</option>
+					{#each state.matching as habit (habit.id)}
+						<option value={habit.id}>{habit.name}</option>
+					{/each}
+				</select>
+			</label>
+		{/if}{#if !state.habitId}
+			<label class="form-field"
+				>Habit name <input required bind:value={state.draft.name} maxlength="120" /></label
+			>
+			{#if state.ai}
 				<button
 					class="btn secondary small"
 					type="button"
-					disabled={!state.canCreate}
-					onclick={() => state.send('create')}>Create habit</button
+					disabled={!state.canCoach}
+					onclick={state.coach}>Suggest a small action with AI</button
 				>
+				{#if state.feedback.smallerAction}<button
+						class="btn secondary small"
+						type="button"
+						onclick={state.useSmallerAction}
+						>Use smaller step · {state.feedback.smallerAction}</button
+					>{/if}
 			{/if}
+			<label class="form-field"
+				>How many times? <input
+					type="number"
+					min="1"
+					required
+					bind:value={state.draft.occurrences}
+				/></label
+			>
+			<label class="form-field"
+				>Period
+				<select bind:value={state.draft.frequency}
+					><option value="week">Per week</option><option value="month">Per month</option></select
+				>
+			</label>
+			<button
+				class="btn secondary small"
+				type="button"
+				disabled={!state.canCreate}
+				onclick={() => state.send('create')}>Create habit</button
+			>
+		{/if}
+		<details bind:open={state.draft.detailsOpen}>
+			<summary>Add a note or change the date</summary>
 			<label class="form-field"
 				>Note (optional) <input bind:value={state.draft.note} maxlength="2000" /></label
 			>
 			<label class="form-field"
 				>Date (defaults to today) <input type="date" bind:value={state.draft.date} /></label
 			>
-			<button class="btn small" disabled={!state.canRecord}>Save completion</button>
-		</form>
-	</details>
+		</details>
+		<button class="btn small" disabled={!state.canRecord}>Save completion</button>
+	</form>
 	{#if state.feedback.saved}
 		<SaveCelebration habit={state.feedback.createdHabit}>
 			{state.feedback.createdHabit ? 'Habit and first completion saved.' : 'Completion saved.'}

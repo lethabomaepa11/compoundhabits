@@ -20,6 +20,7 @@ export type ManualTrackingProps = {
 
 export function createManualEntryState(props: () => ManualTrackingProps) {
 	const draft = $state({
+		detailsOpen: false,
 		selection: '',
 		name: '',
 		note: '',
@@ -33,7 +34,10 @@ export function createManualEntryState(props: () => ManualTrackingProps) {
 		if (!owner) return;
 		try {
 			const saved = JSON.parse(localStorage.getItem('compoundhabits:draft:' + owner) || 'null');
-			if (typeof saved?.text === 'string') draft.note = saved.text.slice(0, 2000);
+			if (typeof saved?.text === 'string' && saved.text.trim()) {
+				draft.note = saved.text.slice(0, 2000);
+				draft.detailsOpen = true;
+			}
 		} catch {
 			// Manual entry also works when browser storage is unavailable.
 		}
@@ -233,7 +237,7 @@ export function createManualEntryState(props: () => ManualTrackingProps) {
 						item.due &&
 						(!target || target.completed < target.occurrences)
 				);
-				return { habit, target, due, label: 'Record ' + habit.name + ' as done today' };
+				return { habit, target, due };
 			}
 		)
 	);
@@ -243,7 +247,10 @@ export function createManualEntryState(props: () => ManualTrackingProps) {
 	}
 	function submit(event: SubmitEvent) {
 		event.preventDefault();
-		void send('record');
+		const date = dateKey(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone);
+		const due =
+			(!draft.date || draft.date === date) && rows.find((row) => row.habit.id === habitId)?.due;
+		void send('record', undefined, due ? due.scheduled_on : undefined);
 	}
 	function addAnother() {
 		feedback.saved = '';

@@ -12,12 +12,13 @@ export function createTodayState(props: () => { data: PageData }) {
 
 	const week = $derived(daySeries(data.daily || [], model.today));
 
+	const todayCount = $derived(week.find((day) => day.day === model.today)?.count ?? 0);
+
 	const weekTotal = $derived(week.reduce((sum, day) => sum + day.count, 0));
 
 	const activeWeekDays = $derived(week.filter((day) => day.count > 0).length);
 
 	const maxCount = $derived(Math.max(1, ...week.map((day) => day.count)));
-
 
 	const activities = $derived(
 		data.activities.filter(
@@ -43,6 +44,9 @@ export function createTodayState(props: () => { data: PageData }) {
 		},
 		get week() {
 			return week;
+		},
+		get todayCount() {
+			return todayCount;
 		},
 		get weekTotal() {
 			return weekTotal;

@@ -90,7 +90,7 @@
 			<div class="main-column">
 				<section id="journal">
 					<div class="section-heading">
-						<h2>The little wins <span>Your activity journal</span></h2>
+						<h2>The little wins <span>{state.todayCount} completed today</span></h2>
 						<div class="filter-tabs" aria-label="Filter activity">
 							<button
 								class:active={state.journalFilter === 'all'}
@@ -137,6 +137,16 @@
 				</section>
 			</div>
 			<aside class="side-column" aria-label="Your progress">
+				{#if data.reminders.some((reminder) => reminder.due)}
+					<section class="panel">
+						<h2 class="panel-title">Due today</h2>
+						{#each data.habits.filter( (habit) => data.reminders.some((reminder) => reminder.habit_id === habit.id && reminder.due) ) as habit (habit.id)}
+							<a class="system-row" href={resolve('/(app)/habit/[slug]', { slug: habit.id })}
+								>{habit.name}</a
+							>
+						{/each}
+					</section>
+				{/if}
 				<section class="panel">
 					<div class="panel-header">
 						<h2 class="panel-title">Finding your rhythm</h2>

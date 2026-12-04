@@ -57,7 +57,8 @@ it('keeps reviewed records, deduplicates a manual save and reverses only the own
 			'011-reflection-coaching.sql',
 			'012-reminder-push.sql',
 			'013-habit-read-functions.sql',
-			'014-activity-outcomes.sql'
+			'014-activity-outcomes.sql',
+			'015-app-reminders.sql'
 		])
 			await db.exec(migration(name));
 
@@ -137,6 +138,16 @@ it('keeps reviewed records, deduplicates a manual save and reverses only the own
 		await expect(dispatchPushReminders()).resolves.toEqual({ claimed: 1, delivered: 1 });
 		await expect(dispatchPushReminders()).resolves.toEqual({ claimed: 0, delivered: 0 });
 		expect(dependencies.send).toHaveBeenCalledTimes(1);
+		await db.query(
+			"INSERT INTO app_reminder_settings(user_id,enabled,times) VALUES ('owner',true,ARRAY[localtime - interval '1 minute',localtime + interval '1 minute',localtime + interval '2 minutes'])"
+		);
+		await expect(dispatchPushReminders()).resolves.toEqual({ claimed: 1, delivered: 1 });
+		await expect(dispatchPushReminders()).resolves.toEqual({ claimed: 0, delivered: 0 });
+		expect(dependencies.send).toHaveBeenLastCalledWith(
+			expect.anything(),
+			'{"tag":"daily-reflection-1"}',
+			expect.anything()
+		);
 	} finally {
 		await db.close();
 	}

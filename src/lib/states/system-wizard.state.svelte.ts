@@ -12,6 +12,7 @@ export function createSystemWizard(habits: () => Habit[]) {
 		step: 1,
 		name: '',
 		description: '',
+		systemId: '',
 		selected: [] as string[],
 		newHabits: [] as NewHabit[]
 	});
@@ -29,6 +30,7 @@ export function createSystemWizard(habits: () => Habit[]) {
 	const payload = $derived(
 		JSON.stringify({
 			name: draft.name,
+			systemId: draft.systemId || null,
 			description: draft.description,
 			existing: selected.map((habit) => ({ id: habit.id, current: habit.system_id })),
 			newHabits: draft.newHabits.map(({ name, frequency, occurrences }) => ({

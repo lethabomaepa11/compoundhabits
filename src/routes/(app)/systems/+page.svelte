@@ -14,18 +14,25 @@
 <main class="release-page">
 	<div class="page-heading">
 		<h1 class="serif">Systems</h1>
-		<button type="button" class="btn" onclick={() => dialog.showModal()}>Create system</button>
+		<button type="button" class="btn" onclick={() => dialog.showModal()}>Organize manually</button>
 	</div>
 	{#each data.systems as system (system.id)}
-		<a class="system-row" href={resolve('/(app)/systems/[systemId]', { systemId: system.id })}>
-			{system.name}
-		</a>
+		<section class="panel">
+			<h2>
+				<a href={resolve('/(app)/systems/[systemId]', { systemId: system.id })}>{system.name}</a>
+			</h2>
+			{#each data.habits.filter((habit) => habit.system_id === system.id) as habit (habit.id)}
+				<a class="system-row" href={resolve('/(app)/habit/[slug]', { slug: habit.id })}
+					>{habit.name}</a
+				>
+			{:else}<p class="muted">No habits yet.</p>{/each}
+		</section>
 	{:else}
 		<p>Group related habits around a goal.</p>
 	{/each}
 	{#if data.habits.length > 1}
 		<details class="panel">
-			<summary>Organize related habits with AI</summary>
+			<summary>Organize with AI</summary>
 			<SystemSuggestion systems={data.systems} />
 		</details>
 	{/if}
@@ -40,7 +47,7 @@
 	}}
 >
 	<div class="section-heading">
-		<h2 id="system-wizard-heading" class="serif">Create a system</h2>
+		<h2 id="system-wizard-heading" class="serif">Organize habits</h2>
 		<button class="text-link" type="button" disabled={saving} onclick={() => dialog.close()}
 			>Close</button
 		>
@@ -48,18 +55,28 @@
 	<p class="muted">Step {wizard.draft.step} of 3</p>
 	{#if wizard.draft.step === 1}
 		<label class="form-field"
-			>System name<input bind:value={wizard.draft.name} maxlength="120" /></label
-		>
-		<label class="form-field"
-			>Description (optional)<textarea
-				bind:value={wizard.draft.description}
-				maxlength="2000"
-				rows="3"></textarea></label
-		>
+			>System
+			<select bind:value={wizard.draft.systemId}>
+				<option value="">Create a new system</option>
+				{#each data.systems as system (system.id)}<option value={system.id}>{system.name}</option
+					>{/each}
+			</select>
+		</label>
+		{#if !wizard.draft.systemId}
+			<label class="form-field"
+				>System name<input bind:value={wizard.draft.name} maxlength="120" /></label
+			>
+			<label class="form-field"
+				>Description (optional)<textarea
+					bind:value={wizard.draft.description}
+					maxlength="2000"
+					rows="3"></textarea></label
+			>
+		{/if}
 		<button
 			type="button"
 			class="btn"
-			disabled={!wizard.draft.name.trim()}
+			disabled={!wizard.draft.systemId && !wizard.draft.name.trim()}
 			onclick={() => (wizard.draft.step = 2)}>Continue</button
 		>
 	{:else if wizard.draft.step === 2}
@@ -117,7 +134,10 @@
 			>
 		</div>
 	{:else}
-		<h3>{wizard.draft.name}</h3>
+		<h3>
+			{data.systems.find((system) => system.id === wizard.draft.systemId)?.name ??
+				wizard.draft.name}
+		</h3>
 		{#if wizard.draft.description}<p>{wizard.draft.description}</p>{/if}
 		{#if wizard.selected.length || wizard.draft.newHabits.length}
 			<ul>
@@ -155,7 +175,7 @@
 					onclick={() => (wizard.draft.step = 2)}>Back</button
 				>
 				<button type="submit" class="btn" disabled={saving}
-					>{saving ? 'Creating…' : 'Create system'}</button
+					>{saving ? 'Saving…' : wizard.draft.systemId ? 'Save changes' : 'Create system'}</button
 				>
 			</div>
 		</form>
@@ -172,6 +192,9 @@
 		overflow: auto;
 		background: var(--background);
 		color: var(--foreground);
+	}
+	dialog:not([open]) {
+		display: none;
 	}
 	dialog::backdrop {
 		background: rgb(15 30 20 / 55%);

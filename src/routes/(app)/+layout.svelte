@@ -104,6 +104,7 @@
 				class:active={state.currentSection === 'billing'}
 				aria-current={state.currentSection === 'billing' ? 'page' : undefined}>Your plan</a
 			>
+			<a class="rail-system" href={resolve('/(app)/settings')}>Settings</a>
 			<div class="rail-note">
 				<p>Small steps.<br />Extraordinary you.</p>
 				<span>Progress is a practice.<br />Make a little room for it today.</span>
