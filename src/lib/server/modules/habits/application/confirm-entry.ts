@@ -1,7 +1,17 @@
 import { proposalSchema } from '#lib/server/intent.js';
 import type { Proposal } from '#lib/types/habits.js';
 
-export type Confirmation = { entryId: string; habitId?: string; newHabitName?: string };
+export type InitialTarget = {
+	occurrences: number;
+	frequency: 'week' | 'month';
+	effectiveOn: string;
+};
+export type Confirmation = {
+	entryId: string;
+	habitId?: string;
+	newHabitName?: string;
+	target?: InitialTarget;
+};
 export type ConfirmationResult = {
 	type: Exclude<Proposal['type'], 'clarify'>;
 	data: unknown;
@@ -18,7 +28,12 @@ export interface ReviewedEntryRepository {
 	ownsSystem(id: string): Promise<boolean>;
 	ownsHabit(id: string): Promise<boolean>;
 	saveSystem(name: string, description: string, category: string): Promise<unknown>;
-	saveHabit(name: string, description: string, systemId: string | null): Promise<{ id: string }>;
+	saveHabit(
+		name: string,
+		description: string,
+		systemId: string | null,
+		target?: InitialTarget
+	): Promise<{ id: string }>;
 	saveActivity(
 		entryId: string,
 		text: string,
@@ -80,13 +95,24 @@ export class ConfirmEntry {
 						data: await repository.saveHabit(
 							proposal.name,
 							proposal.description || '',
-							proposal.systemId
+							proposal.systemId,
+							input.target
 						)
 					};
 					break;
 				case 'activity': {
 					const habitId = input.newHabitName
-						? (await repository.saveHabit(input.newHabitName, '', null)).id
+						? (
+								await repository.saveHabit(
+									input.newHabitName,
+									'',
+									null,
+									input.target && {
+										...input.target,
+										effectiveOn: proposal.occurredOn ?? input.target.effectiveOn
+									}
+								)
+							).id
 						: input.habitId || proposal.habitId;
 					if (!habitId || !proposal.occurredOn)
 						throw new ConfirmationError(422, 'Choose a habit for this activity.');

@@ -20,7 +20,7 @@ Feature state lives in `src/lib/states/*.state.svelte.ts`. Each view creates its
 
 Run `pnpm db:migrate` on the staging database before routing signed-in traffic to the new code. Migrations 006–013 retain reviewed activity links and add manual completions, targets, earned access, reflections, reminders and read functions. Type checking and server tests run with `pnpm check` and `pnpm test:server`. The embedded Postgres regression test exercises migration of an older entry, replay, ownership, target counts and undo.
 
-For device reminders, set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` and `CRON_SECRET` in the deployment. Generate a VAPID keypair with `pnpm exec web-push generate-vapid-keys` and use a contact URL or mail address for the subject. Configure a scheduled job to call `GET /api/dispatch-reminders` with the header `Authorization: Bearer <CRON_SECRET>`. Choose a cadence that fits the deployment's scheduler and the promised delivery window. Verify opt-in, delivery and notification clicks on a supported staging device before advertising device reminders.
+For device reminders, set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` and `CRON_SECRET` in the deployment. Generate a VAPID keypair with `pnpm exec web-push generate-vapid-keys` and use a contact URL or mail address for the subject. Set the matching GitHub Actions secret `CRON_SECRET` and enable the repository variable `PUSH_REMINDERS_ENABLED=true` when the deployment is ready. The reminder workflow requests dispatch every five minutes. GitHub may delay scheduled runs. Verify opt-in, delivery and notification clicks on a supported staging device before advertising device reminders.
 
 ## Stack and approach
 

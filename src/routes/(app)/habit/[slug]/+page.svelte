@@ -33,7 +33,7 @@
 				habitId={data.habit.id}
 				reminder={data.reminders.find((reminder) => reminder.habit_id === data.habit.id)}
 			/>
-			<ManualTracking habits={data.habits} fixedHabit={data.habit.id} targets={data.targets} />
+			<ManualTracking habits={data.habits} fixedHabit={data.habit.id} reminders={data.reminders} targets={data.targets} />
 			<section>
 				<div class="section-heading">
 					<h2>Your story so far <span>Recent 100 moments</span></h2>

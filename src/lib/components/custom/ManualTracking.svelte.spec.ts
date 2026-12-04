@@ -13,7 +13,7 @@ it('records one completion without text and can undo it', async () => {
 	try {
 		render(ManualTracking, { habits: [{ id: 'reading', name: 'Reading' }] });
 		await page.getByRole('button', { name: 'Record Reading as done today' }).click();
-		await expect.element(page.getByText('Completion saved.')).toBeVisible();
+		await expect.element(page.getByText(/^Completion saved\./)).toBeVisible();
 		expect(send).toHaveBeenCalledTimes(1);
 		expect(JSON.parse(String(send.mock.calls[0][1].body))).toMatchObject({
 			action: 'record',
@@ -21,7 +21,7 @@ it('records one completion without text and can undo it', async () => {
 			note: ''
 		});
 		await page.getByRole('button', { name: 'Undo' }).click();
-		await expect.element(page.getByText('Completion saved.')).not.toBeInTheDocument();
+		await expect.element(page.getByText(/^Completion saved\./)).not.toBeInTheDocument();
 		expect(JSON.parse(String(send.mock.calls[1][1].body))).toEqual({
 			action: 'undo',
 			id: 'completion'

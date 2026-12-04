@@ -106,6 +106,122 @@ try {
 		if (path === '/habits') assert.ok(html.includes('Create system manually'));
 		assert.equal(response.headers.get('cache-control'), 'private, no-store');
 	}
+	async function postForm(path, fields) {
+		const url = new URL(path, env.BETTER_AUTH_URL);
+		return server.respond(
+			new Request(url, {
+				method: 'POST',
+				headers: { cookie, origin: url.origin, accept: 'text/html' },
+				body: new URLSearchParams(fields)
+			}),
+			{ getClientAddress: () => '127.0.0.1' }
+		);
+	}
+	const created = await postForm('/habits?/details', { name: 'Morning routine', description: '' });
+	assert.equal(created.status, 303);
+	const createdSystem = created.headers.get('location');
+	assert.match(createdSystem, /^\/systems\/[0-9a-f-]+$/);
+	assert.equal(
+		(
+			await postForm(createdSystem + '?/details', {
+				name: 'Morning practice',
+				description: 'Before work'
+			})
+		).status,
+		303
+	);
+	assert.equal(
+		(
+			await postForm('/habit/' + habitId + '?/details', {
+				name: 'Read a page',
+				description: 'After breakfast'
+			})
+		).status,
+		303
+	);
+	assert.equal(
+		(await pool.query('SELECT name FROM habits WHERE id=$1 AND user_id=$2', [habitId, userId]))
+			.rows[0].name,
+		'Read a page'
+	);
+	assert.equal(
+		(await postForm('/habits?/details', { name: 'Morning practice', description: '' })).status,
+		409
+	);
+	const secondHabit = randomUUID();
+	await pool.query('INSERT INTO habits(id,user_id,name) VALUES ($1,$2,$3)', [
+		secondHabit,
+		userId,
+		'Stretch'
+	]);
+	const newSystem = createdSystem.split('/').pop();
+	async function move(destination, selections) {
+		const url = new URL('/api/system-membership', env.BETTER_AUTH_URL);
+		const response = await server.respond(
+			new Request(url, {
+				method: 'POST',
+				headers: { cookie, origin: url.origin, 'content-type': 'application/json' },
+				body: JSON.stringify({ destination, habits: selections })
+			}),
+			{ getClientAddress: () => '127.0.0.1' }
+		);
+		return response.status;
+	}
+	assert.equal(
+		await move(newSystem, [
+			{ id: habitId, current: systemId },
+			{ id: secondHabit, current: systemId }
+		]),
+		409
+	);
+	assert.equal(
+		(await pool.query('SELECT system_id FROM habits WHERE id=$1', [habitId])).rows[0].system_id,
+		systemId
+	);
+	assert.equal(
+		await move(newSystem, [
+			{ id: habitId, current: systemId },
+			{ id: secondHabit, current: null }
+		]),
+		200
+	);
+	assert.equal(
+		await move(null, [
+			{ id: habitId, current: newSystem },
+			{ id: secondHabit, current: newSystem }
+		]),
+		200
+	);
+	assert.equal(await move(systemId, [{ id: habitId, current: null }]), 200);
+	assert.equal(
+		(await pool.query('SELECT habit_id FROM activities WHERE entry_id=$1', [entryId])).rows[0]
+			.habit_id,
+		habitId
+	);
+	for (const frequency of ['week', 'month', 'year']) {
+		const path = '/review?period=' + frequency;
+		const review = await server.respond(
+			new Request(new URL(path, env.BETTER_AUTH_URL), { headers: { cookie } }),
+			{ getClientAddress: () => '127.0.0.1' }
+		);
+		const period = (await review.text()).match(/name="period" value="(\d{4}-\d{2}-\d{2})"/)?.[1];
+		assert.ok(period);
+		for (const notes of ['First reflection', 'Updated reflection']) {
+			const response = await postForm('/review?/save&period=' + frequency, {
+				frequency,
+				period,
+				notes
+			});
+			assert.equal(response.status, 200);
+			assert.ok((await response.text()).includes('Reflection saved.'));
+		}
+	}
+	assert.equal(
+		(await pool.query('SELECT count(*)::int AS n FROM earned_ai_access WHERE user_id=$1', [userId]))
+			.rows[0].n,
+		3
+	);
+	console.log('Manual create, edit, duplicate validation and repeat reflection saves passed.');
 	console.log(
 		'Authenticated overview, habits, journal, habit detail and system navigation rendered with real data.'
 	);

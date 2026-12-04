@@ -235,7 +235,11 @@ it.runIf(live)(
 			commit(event('/api/activity', { entryId: unmatched.entryId }))
 		).rejects.toMatchObject({ status: 422 });
 		const newHabitResponse = await commit(
-			event('/api/activity', { entryId: unmatched.entryId, newHabitName: 'Reading' })
+			event('/api/activity', {
+				entryId: unmatched.entryId,
+				newHabitName: 'Reading',
+				target: { occurrences: 4, frequency: 'month', timeZone: 'UTC' }
+			})
 		);
 		expect(newHabitResponse.status).toBe(200);
 		const reading = await getDB().query('SELECT name FROM habits WHERE user_id=$1 AND name=$2', [
@@ -243,6 +247,11 @@ it.runIf(live)(
 			'Reading'
 		]);
 		expect(reading.rowCount).toBe(1);
+		const target = await getDB().query(
+			"SELECT t.occurrences,t.frequency FROM habit_targets t JOIN habits h ON h.id=t.habit_id WHERE h.user_id=$1 AND h.name='Reading'",
+			[user.id]
+		);
+		expect(target.rows).toEqual([{ occurrences: 4, frequency: 'month' }]);
 		const unclear = await propose(
 			'I went jogging and read a book and want to start meditating every day.'
 		);

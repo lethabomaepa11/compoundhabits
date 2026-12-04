@@ -55,7 +55,10 @@ self.addEventListener('push', (event) => {
 });
 self.addEventListener('notificationclick', (event) => {
 	event.notification.close();
-	event.waitUntil(self.clients.openWindow('/#manual-tracking'));
+	const habit = /^([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}):\d{4}-\d{2}-\d{2}$/i.exec(
+		event.notification.tag
+	);
+	event.waitUntil(self.clients.openWindow(habit ? '/habit/' + habit[1] : '/capture?mode=manual'));
 });
 self.addEventListener('fetch', (event) => {
 	const { request } = event;

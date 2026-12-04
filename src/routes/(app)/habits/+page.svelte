@@ -57,7 +57,8 @@
 					{#if !state.search}<a
 							class="text-link"
 							style="margin-top:12px"
-							href={resolve('/(app)/capture') + '?mode=manual'}>Create your first habit <ArrowUpRight size={13} /></a
+							href={resolve('/(app)/capture') + '?mode=manual'}
+							>Create your first habit <ArrowUpRight size={13} /></a
 						>{/if}
 				</div>
 			</div>{/each}
@@ -65,7 +66,9 @@
 	<section aria-label="Systems">
 		<DetailsForm label="Create system manually" feedback={form} />
 		{#if data.ai?.active && data.habits.length > 1}
-			<details class="panel"><summary>Organize related habits</summary><SystemSuggestion systems={data.systems} /></details>
+			<details class="panel">
+				<summary>Organize related habits</summary><SystemSuggestion systems={data.systems} />
+			</details>
 		{/if}
 	</section>
 </main>

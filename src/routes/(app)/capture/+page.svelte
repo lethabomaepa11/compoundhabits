@@ -12,7 +12,14 @@
 		<HabitInputText userId={data.profile?.id || ''} expanded />
 		<a class="text-link" href={resolve('/(app)/capture') + '?mode=manual'}>Add manually</a>
 	{:else}
-		<ManualTracking habits={data.habits} targets={data.targets} reminders={data.reminders} />
-		{#if data.ai?.active}<a class="text-link" href={resolve('/(app)/capture')}>Write naturally</a>{/if}
+		<ManualTracking
+			draftOwner={data.profile?.id}
+			habits={data.habits}
+			targets={data.targets}
+			ai={data.ai?.active}
+			reminders={data.reminders}
+		/>
+		{#if data.ai?.active}<a class="text-link" href={resolve('/(app)/capture')}>Write naturally</a
+			>{/if}
 	{/if}
 </main>

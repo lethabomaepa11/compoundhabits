@@ -1,12 +1,5 @@
 <script lang="ts">
-	import {
-		ArrowUpRight,
-		Check,
-		LoaderCircle,
-		Pencil,
-		WifiOff,
-		ShieldCheck
-	} from '@lucide/svelte';
+	import { ArrowUpRight, Check, LoaderCircle, Pencil, WifiOff, ShieldCheck } from '@lucide/svelte';
 	import { createCaptureState } from '#lib/states/capture.state.svelte.js';
 	let { userId = '', expanded = false }: { userId?: string; expanded?: boolean } = $props();
 	const state = createCaptureState(() => ({ userId, expanded }));
@@ -92,6 +85,23 @@
 							)?.name || 'Your personal habits'}</span
 						>
 					</div>{/if}
+				{#if state.needsTarget}
+					<label class="form-field"
+						>How many times?<input
+							type="number"
+							min="1"
+							max="2147483647"
+							step="1"
+							bind:value={state.target.occurrences}
+						/></label
+					>
+					<label class="form-field"
+						>Period<select bind:value={state.target.frequency}
+							><option value="week">Per week</option><option value="month">Per month</option
+							></select
+						></label
+					>
+				{/if}
 			</div>
 			<div class="capture-bottom">
 				<button
@@ -104,6 +114,7 @@
 						onclick={state.save}
 						disabled={state.busy ||
 							!state.online ||
+							!state.validTarget ||
 							(state.preview.proposal.type === 'activity' &&
 								(!state.selectedHabit ||
 									(state.selectedHabit === '__new__' && !state.newHabitName.trim())))}

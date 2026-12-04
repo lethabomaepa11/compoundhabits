@@ -22,6 +22,14 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 		inputElement: undefined as HTMLTextAreaElement | undefined
 	});
 
+	const target = $state({
+		occurrences: 1 as number | undefined,
+		frequency: 'week' as 'week' | 'month'
+	});
+	const needsTarget = $derived(
+		model.preview?.proposal.type === 'habit' ||
+			(model.preview?.proposal.type === 'activity' && model.selectedHabit === '__new__')
+	);
 	const userId = $derived(props().userId);
 
 	const storageKey = $derived(`compoundhabits:draft:${userId}`);
@@ -79,6 +87,8 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 	});
 
 	function resetPreview() {
+		target.occurrences = 1;
+		target.frequency = 'week';
 		model.replyText = '';
 		model.replyRequestId = '';
 		model.preview = null;
@@ -89,12 +99,6 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 	async function editWords() {
 		resetPreview();
 		await tick();
-		model.inputElement?.focus();
-	}
-
-	function suggest(text: string) {
-		model.inputText = text;
-		resetPreview();
 		model.inputElement?.focus();
 	}
 
@@ -184,6 +188,9 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({
 					entryId: model.preview.entryId,
+					...(needsTarget
+						? { target: { ...target, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone } }
+						: {}),
 					...(model.selectedHabit === '__new__'
 						? { newHabitName: model.newHabitName.trim() }
 						: model.selectedHabit
@@ -225,9 +232,20 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 		}
 	}
 	return {
+		target,
+		get needsTarget() {
+			return needsTarget;
+		},
+		get validTarget() {
+			return (
+				!needsTarget ||
+				(Number.isInteger(target.occurrences) &&
+					(target.occurrences ?? 0) >= 1 &&
+					(target.occurrences ?? 0) <= 2147483647)
+			);
+		},
 		resetPreview,
 		editWords,
-		suggest,
 		reply,
 		submit,
 		save,

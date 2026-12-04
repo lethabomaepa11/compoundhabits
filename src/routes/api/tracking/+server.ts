@@ -1,5 +1,5 @@
 import with_habit_targets from './sql/server/with_habit_targets.sql?raw';
-import insert_habit_targets from './sql/server/insert_habit_targets.sql?raw';
+import insert_habit_targets from '#lib/server/modules/habits/infrastructure/sql/postgres-confirmation/initial-target.sql?raw';
 import { error, json, type RequestHandler } from '@sveltejs/kit';
 import { z } from 'zod';
 import { getDB } from '#lib/server/db.js';
