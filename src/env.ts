@@ -5,6 +5,8 @@ export const variables = defineEnvVars({
 	BETTER_AUTH_SECRET: optional,
 	BETTER_AUTH_URL: optional,
 	GROQ_API_KEY: optional,
+	GEMINI_API_KEY: optional,
+	GEMINI_MODEL: optional,
 	GROQ_MODEL: optional,
 	PAYSTACK_SECRET_KEY: optional,
 	PAYSTACK_WEBHOOK_SECRET: optional,

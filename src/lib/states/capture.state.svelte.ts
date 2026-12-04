@@ -1,7 +1,7 @@
 import { invalidate } from '$app/navigation';
 import { onMount, tick } from 'svelte';
 import { toast } from 'svelte-sonner';
-import type { Preview } from '#lib/types/habits.js';
+import type { Preview, ReflectionItem } from '#lib/types/habits.js';
 
 export function createCaptureState(props: () => { userId: string; expanded: boolean }) {
 	const model = $state({
@@ -13,6 +13,9 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 		needsReflection: false,
 		outcome: 'completed' as 'completed' | 'missed',
 		inputText: '',
+		reflectionText: '',
+		reflectionItems: [] as ReflectionItem[],
+		reviewingItem: -1,
 		replyText: '',
 		replyRequestId: '',
 		replyElement: undefined as HTMLTextAreaElement | undefined,
@@ -79,10 +82,10 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 				localStorage.setItem(
 					storageKey,
 					JSON.stringify({
-						text: model.inputText,
-						requestId: model.requestId,
-						reply: model.replyText,
-						replyRequestId: model.replyRequestId
+						text: model.reflectionItems.length ? model.reflectionText : model.inputText,
+						requestId: model.reflectionItems.length ? '' : model.requestId,
+						reply: model.reflectionItems.length ? '' : model.replyText,
+						replyRequestId: model.reflectionItems.length ? '' : model.replyRequestId
 					})
 				);
 			else localStorage.removeItem(storageKey);
@@ -140,7 +143,10 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 			model.replyRequestId = '';
 			model.replyText = '';
 			model.selectedHabit = data.proposal.habitId || '';
-			model.outcome = data.proposal.outcome ?? 'completed';
+			model.outcome =
+				model.reflectionItems[model.reviewingItem]?.kind === 'setback'
+					? 'missed'
+					: (data.proposal.outcome ?? 'completed');
 			model.newHabitName = '';
 		} catch (error) {
 			model.message =
@@ -154,15 +160,18 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 		model.replyElement?.focus();
 	}
 
-	async function submit(event: Event) {
-		event.preventDefault();
+	async function submit(event?: Event) {
+		event?.preventDefault();
 		if (model.busy || model.inputText.trim().length < 4 || !model.online) return;
 		model.busy = true;
 		model.message = '';
 		model.savedMessage = '';
 		model.requestId ||= crypto.randomUUID();
+		const paragraph =
+			model.reviewingItem === -1 &&
+			(model.inputText.length >= 180 || model.inputText.trim().includes('\n'));
 		try {
-			const response = await fetch('/api/process-flow', {
+			const response = await fetch(paragraph ? '/api/reflection-breakdown' : '/api/process-flow', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({
@@ -174,9 +183,17 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 			const data = await response.json();
 			if (!response.ok)
 				throw new Error(data.message || 'Could not read your entry. Please try again.');
+			if (paragraph) {
+				model.reflectionText = model.inputText;
+				model.reflectionItems = data.items;
+				return;
+			}
 			model.preview = data;
 			model.selectedHabit = data.proposal.habitId || '';
-			model.outcome = data.proposal.outcome ?? 'completed';
+			model.outcome =
+				model.reflectionItems[model.reviewingItem]?.kind === 'setback'
+					? 'missed'
+					: (data.proposal.outcome ?? 'completed');
 			model.newHabitName = '';
 		} catch (error) {
 			model.message =
@@ -227,7 +244,13 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 					: kind === 'habit'
 						? 'Your new habit is ready.'
 						: 'Your new system is ready.';
-			model.inputText = '';
+			if (model.reviewingItem >= 0) {
+				model.reflectionItems = model.reflectionItems.filter(
+					(_, index) => index !== model.reviewingItem
+				);
+				model.reviewingItem = -1;
+			}
+			model.inputText = model.reflectionItems.length ? model.reflectionText : '';
 			resetPreview();
 			if (!model.savedSetback)
 				toast.success(
@@ -251,8 +274,37 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 			model.busy = false;
 		}
 	}
+	async function reviewItem(index: number) {
+		const item = model.reflectionItems[index];
+		if (!item || item.kind === 'plan' || model.busy) return;
+		resetPreview();
+		model.reviewingItem = index;
+		model.inputText = item.text;
+		await submit();
+	}
+
+	function returnToReflection() {
+		model.reviewingItem = -1;
+		model.inputText = model.reflectionText;
+		resetPreview();
+	}
+
+	function editReflection() {
+		returnToReflection();
+		model.reflectionItems = [];
+	}
+
 	return {
 		target,
+		reviewItem,
+		returnToReflection,
+		editReflection,
+		get reviewingItem() {
+			return model.reviewingItem;
+		},
+		get reflectionItems() {
+			return model.reflectionItems;
+		},
 		get needsTarget() {
 			return needsTarget;
 		},

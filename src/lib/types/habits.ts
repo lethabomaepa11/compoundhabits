@@ -39,3 +39,5 @@ export type Preview = {
 	habits: Habit[];
 	systems: HabitSystem[];
 };
+
+export type ReflectionItem = { kind: 'completed' | 'setback' | 'habit' | 'plan'; text: string };

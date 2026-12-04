@@ -4,6 +4,12 @@
 	import { createCaptureState } from '#lib/states/capture.state.svelte.js';
 	import SaveCelebration from './SaveCelebration.svelte';
 	let { userId = '', expanded = false }: { userId?: string; expanded?: boolean } = $props();
+	const itemLabels = {
+		completed: 'Completed',
+		setback: 'Setback',
+		habit: 'Habit idea',
+		plan: 'Future plan'
+	};
 	const state = createCaptureState(() => ({ userId, expanded }));
 </script>
 
@@ -28,6 +34,11 @@
 		{/if}
 	{/if}
 	<div class="capture-card">
+		{#if state.reviewingItem >= 0}<button
+				class="text-link"
+				disabled={state.busy}
+				onclick={state.returnToReflection}>Back to reflection</button
+			>{/if}
 		{#if state.preview}
 			<div class="capture-preview" aria-live="polite">
 				<p class="eyebrow">{state.labels[state.preview.proposal.type]}</p>
@@ -147,6 +158,34 @@
 							right. Save it <Check size={14} />{/if}</button
 					>{/if}
 			</div>
+		{:else if state.reflectionItems.length && state.reviewingItem < 0}
+			<section class="capture-preview" aria-label="Reflection breakdown">
+				<h2 class="preview-title">Review your reflection</h2>
+				<ul>
+					{#each state.reflectionItems as item, index (index)}
+						<li class="system-row">
+							<div>
+								<strong>{itemLabels[item.kind]}</strong>
+								<p>{item.text}</p>
+							</div>
+							{#if item.kind !== 'plan'}
+								<button
+									type="button"
+									class="btn secondary small"
+									disabled={state.busy}
+									onclick={() => state.reviewItem(index)}>Review</button
+								>
+							{/if}
+						</li>
+					{/each}
+				</ul>
+				{#if state.reflectionItems.some((item) => item.kind === 'plan')}<p class="muted">
+						Future plans stay here for review and are not saved as completed entries.
+					</p>{/if}
+				<button type="button" class="text-link" disabled={state.busy} onclick={state.editReflection}
+					>Edit reflection</button
+				>
+			</section>
 		{:else}
 			<form onsubmit={state.submit}>
 				<textarea
