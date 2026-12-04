@@ -2,6 +2,8 @@
 
 The staging URL is [compoundhabits-qa.vercel.app](https://compoundhabits-qa.vercel.app). Use a dedicated Vercel project named `compoundhabits-qa`, with `qa` as its production branch. The Vercel production environment within that project serves QA.
 
+Open feature pull requests against `qa`. After verifying the QA deployment, open a promotion pull request from `qa` into `main`. GitHub requires the **Promote from QA** check on `main`.
+
 ## Local settings
 
 Copy `.env.example` to the ignored file `.env.qa.local`. Set `DATABASE_URL` to the QA database, generate a separate `BETTER_AUTH_SECRET`, and set `BETTER_AUTH_URL=https://compoundhabits-qa.vercel.app` for the deployed app. Use `http://127.0.0.1:5173` as the auth origin when testing through the local dev server.
