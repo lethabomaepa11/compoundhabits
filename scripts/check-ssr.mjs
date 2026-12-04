@@ -229,15 +229,23 @@ try {
 			assert.ok(recap.replace(/\s+/g, ' ').includes('1 completion across 1 active day.'));
 		const period = recap.match(/name="period" value="(\d{4}-\d{2}-\d{2})"/)?.[1];
 		assert.ok(period);
-		for (const notes of ['First reflection', 'Updated reflection']) {
-			const response = await postForm('/review?/save&period=' + frequency, {
-				frequency,
-				period,
-				notes
-			});
-			assert.equal(response.status, 200);
-			assert.ok((await response.text()).includes('Reflection saved.'));
-		}
+		const simultaneous = await Promise.all(
+			[1, 2].map(() =>
+				postForm('/review?/save&period=' + frequency, {
+					frequency,
+					period,
+					notes: 'First reflection'
+				})
+			)
+		);
+		assert.ok(simultaneous.every((response) => response.status === 200));
+		const response = await postForm('/review?/save&period=' + frequency, {
+			frequency,
+			period,
+			notes: 'Updated reflection'
+		});
+		assert.equal(response.status, 200);
+		assert.ok((await response.text()).includes('Reflection saved.'));
 		if (frequency === 'year') {
 			assert.equal(
 				(
@@ -249,6 +257,21 @@ try {
 				'coaching'
 			);
 		}
+		if (frequency === 'year' && process.env.LIVE_TESTS === '1') {
+			const coached = await postForm('/review?/coach&period=year', { frequency, period });
+			assert.equal(coached.status, 200);
+			const edited = await postForm('/review?/experiment&period=year', {
+				frequency,
+				period,
+				experiment: 'Read before lunch'
+			});
+			assert.equal(edited.status, 200);
+			const history = await server.respond(
+				new Request(new URL('/review?period=week', env.BETTER_AUTH_URL), { headers: { cookie } }),
+				{ getClientAddress: () => '127.0.0.1' }
+			);
+			assert.ok((await history.text()).includes('Read before lunch'));
+		}
 		assert.ok((await captureHtml()).includes('class="capture-input"'));
 	}
 	assert.equal(
@@ -256,6 +279,19 @@ try {
 			.rows[0].n,
 		2
 	);
+	if (process.env.LIVE_TESTS === '1') {
+		await pool.query('UPDATE billing_payments SET voided=true WHERE user_id=$1', [userId]);
+		await pool.query(
+			"UPDATE earned_ai_access SET expires_at=now()-interval '1 minute' WHERE user_id=$1",
+			[userId]
+		);
+		assert.ok((await captureHtml()).includes('id="manual-tracking"'));
+		const history = await server.respond(
+			new Request(new URL('/review?period=week', env.BETTER_AUTH_URL), { headers: { cookie } }),
+			{ getClientAddress: () => '127.0.0.1' }
+		);
+		assert.ok((await history.text()).includes('Read before lunch'));
+	}
 	console.log('Manual create, edit, duplicate validation and repeat reflection saves passed.');
 	console.log(
 		'Authenticated overview, habits, journal, habit detail and system navigation rendered with real data.'
