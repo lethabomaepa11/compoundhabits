@@ -4,7 +4,7 @@
 	import Brand from './Brand.svelte';
 	import GrowthArt from './GrowthArt.svelte';
 	import { createAuthFormState } from '#lib/states/auth-form.state.svelte.js';
-	let { signup = false }: { signup?: boolean } = $props();
+	let { signup = false, error = '' }: { signup?: boolean; error?: string } = $props();
 	const state = createAuthFormState(() => ({ signup }));
 </script>
 
@@ -42,9 +42,9 @@
 					? 'Make a little room for the habits that matter to you.'
 					: 'A new day. A few small steps. Pick up where you left off.'}
 			</p>
-			<form onsubmit={state.submit} aria-busy={state.busy}>
-				{#if state.message}<p role="alert" class="auth-error">
-						{state.message}
+			<form method="POST" onsubmit={state.submit} aria-busy={state.busy}>
+				{#if state.message || error}<p role="alert" class="auth-error">
+						{state.message || error}
 					</p>{/if}{#if signup}<div class="form-field">
 						<label for="auth-name">What should we call you?</label><input
 							id="auth-name"
