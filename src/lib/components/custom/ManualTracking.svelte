@@ -96,13 +96,14 @@
 			<label class="form-field"
 				>Habit
 				<select bind:value={state.draft.selection}>
-					<option value="">New habit</option>
+					<option value="" disabled>Choose a habit</option>
+					<option value="__new__">Create a new habit</option>
 					{#each state.matching as habit (habit.id)}
 						<option value={habit.id}>{habit.name}</option>
 					{/each}
 				</select>
 			</label>
-		{/if}{#if !state.habitId}
+		{/if}{#if state.creatingHabit}
 			<label class="form-field"
 				>Habit name <input required bind:value={state.draft.name} maxlength="120" /></label
 			>

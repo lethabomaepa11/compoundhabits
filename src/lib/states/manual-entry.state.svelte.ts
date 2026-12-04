@@ -20,7 +20,7 @@ export type ManualTrackingProps = {
 
 export function createManualEntryState(props: () => ManualTrackingProps) {
 	const draft = $state({
-		selection: '',
+		selection: props().habits.length ? '' : '__new__',
 		name: '',
 		note: '',
 		occurrences: 3 as number | undefined,
@@ -80,7 +80,8 @@ export function createManualEntryState(props: () => ManualTrackingProps) {
 			page = Math.floor(matching.findIndex((habit) => habit.id === draft.selection) / pageSize);
 		draft.name = key && exact.length === 0 ? value : '';
 	}
-	const habitId = $derived(fixedHabit || draft.selection);
+	const creatingHabit = $derived(!fixedHabit && draft.selection === '__new__');
+	const habitId = $derived(fixedHabit || (creatingHabit ? '' : draft.selection));
 	let requestId = $state('');
 	let completionKey = $state('');
 	const currentTarget = $derived(targets.find((target) => target.habit_id === fixedHabit));
@@ -290,6 +291,9 @@ export function createManualEntryState(props: () => ManualTrackingProps) {
 			page = Math.max(0, Math.min(lastPage, currentPage + change));
 			draft.selection = '';
 		},
+		get creatingHabit() {
+			return creatingHabit;
+		},
 		get habitId() {
 			return habitId;
 		},
@@ -312,7 +316,7 @@ export function createManualEntryState(props: () => ManualTrackingProps) {
 			return !feedback.busy && !!draft.name.trim() && !!draft.occurrences;
 		},
 		get canRecord() {
-			return !feedback.busy && !feedback.saved;
+			return !feedback.busy && !feedback.saved && (!!habitId || creatingHabit);
 		}
 	};
 }
