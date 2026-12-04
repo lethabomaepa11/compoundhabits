@@ -34,12 +34,14 @@
 		{/if}
 	{/if}
 	<div class="capture-card">
-		{#if state.reviewingItem >= 0}<button
+		{#if state.reviewingItem >= 0 && !state.autoSaving}<button
 				class="text-link"
 				disabled={state.busy}
 				onclick={state.returnToReflection}>Back to reflection</button
 			>{/if}
-		{#if state.preview}
+		{#if state.autoSaving}
+			<p class="capture-preview" role="status">Saving entries with a clear habit match…</p>
+		{:else if state.preview}
 			<div class="capture-preview" aria-live="polite">
 				<p class="eyebrow">{state.labels[state.preview.proposal.type]}</p>
 				<h2 class="preview-title">
@@ -147,7 +149,7 @@
 					disabled={state.busy}><Pencil size={12} />Edit your words</button
 				>{#if state.preview.proposal.type !== 'clarify'}<button
 						class="btn small"
-						onclick={state.save}
+						onclick={() => state.save()}
 						disabled={state.busy ||
 							!state.online ||
 							!state.validTarget ||
@@ -161,8 +163,20 @@
 		{:else if state.reflectionItems.length && state.reviewingItem < 0}
 			<section class="capture-preview" aria-label="Reflection breakdown">
 				<h2 class="preview-title">Review your reflection</h2>
+				<p>{state.reflectionSavedCount} saved · {state.reflectionItems.length} remaining</p>
+				{#if state.reflectionItems.some((item) => item.kind === 'completed' || item.kind === 'setback')}
+					<button
+						type="button"
+						class="btn small"
+						disabled={state.busy || !state.online}
+						onclick={state.saveAll}>Save all</button
+					>
+					<p class="muted">
+						Saves entries with a clear match. Anything that needs your input stays here.
+					</p>
+				{/if}
 				<ul>
-					{#each state.reflectionItems as item, index (index)}
+					{#each state.reflectionItems as item, index (item.requestId)}
 						<li class="system-row">
 							<div>
 								<strong>{itemLabels[item.kind]}</strong>
@@ -183,7 +197,7 @@
 						Future plans stay here for review and are not saved as completed entries.
 					</p>{/if}
 				<button type="button" class="text-link" disabled={state.busy} onclick={state.editReflection}
-					>Edit reflection</button
+					>{state.reflectionSavedCount ? 'Edit remaining items' : 'Edit reflection'}</button
 				>
 			</section>
 		{:else}
@@ -209,7 +223,9 @@
 							/>Offline. Keep writing; review when you reconnect.{:else}<ShieldCheck
 								size={11}
 								style="display:inline;margin-right:4px"
-							/>Your words. You review before saving. <kbd>⌘ / Ctrl ↵</kbd>{/if}</span
+							/>{state.autoMode && (state.inputText.length >= 180 || state.inputText.trim().includes('\n'))
+								? 'Clear matches save automatically.'
+								: 'Your words. You review before saving.'} <kbd>⌘ / Ctrl ↵</kbd>{/if}</span
 					><button
 						type="submit"
 						class="btn small"
@@ -218,6 +234,12 @@
 							<ArrowUpRight size={14} />{/if}</button
 					>
 				</div>
+				{#if state.inputText.length >= 180 || state.inputText.trim().includes('\n')}
+					<label class="capture-hint">
+						<input type="checkbox" bind:checked={state.autoMode} />
+						Automatically save clearly matched entries from this reflection
+					</label>
+				{/if}
 			</form>
 		{/if}
 		{#if state.message}<p role="alert" class="capture-error">{state.message}</p>{/if}

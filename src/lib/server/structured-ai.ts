@@ -19,7 +19,12 @@ class ProviderError extends Error {
 }
 
 async function fromGroq(instructions: string, input: string) {
-	const groq = new Groq({ apiKey: env.GROQ_API_KEY, timeout: 7500, maxRetries: 0 });
+	const alternateConfigured = !!(env.GEMINI_API_KEY && env.GEMINI_MODEL);
+	const groq = new Groq({
+		apiKey: env.GROQ_API_KEY,
+		timeout: alternateConfigured ? 7500 : 15000,
+		maxRetries: 0
+	});
 	const response = await groq.chat.completions.create({
 		model: env.GROQ_MODEL || 'openai/gpt-oss-20b',
 		temperature: 0,

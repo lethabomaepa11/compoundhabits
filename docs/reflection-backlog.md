@@ -3,7 +3,8 @@
 ## In the QA release
 
 - Break a multi-topic paragraph into reviewable actions, setbacks, recurring habit ideas, and future plans.
-- Preserve the original draft and review one item at a time. Only a confirmed entry changes the journal or habit targets.
+- Preserve the original draft and remaining review items on the same device after individual saves and refreshes.
+- Save all and optional auto-save record clearly matched activities and setbacks. Items needing input and future plans stay in the list.
 - Keep future plans visible in the review list with no completion credit. The planner will persist them in a future release.
 - Prefer Gemini for paragraph breakdown when configured and Groq for individual interpretation. Attempt the alternate provider in the same request when the first fails. Rate-limit, credit and temporary availability responses open a short per-instance cooldown. Provider names and errors stay out of the user interface.
 
@@ -12,7 +13,6 @@
 - Verify Gemini and real provider failover on QA after installing `GEMINI_API_KEY` and `GEMINI_MODEL` in the QA project. Use a QA-only key and a model available to that account.
 - Reuse provider routing for AI system suggestions and paid reflection recaps. Measure routing latency and evaluate a larger synthetic fixture set for missing or fabricated actions.
 - Add a persistent planner for one-off tasks with dates, deadlines and review before creation. A missed habit or future task grants no completion credit.
-- Rehearse browser refresh and resume during multi-item review. Add a single-confirmation batch only if it can preserve each item's explicit review, ownership and retry behavior.
 
 ## QA fixture
 

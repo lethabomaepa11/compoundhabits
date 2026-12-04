@@ -3,6 +3,8 @@ import { onMount, tick } from 'svelte';
 import { toast } from 'svelte-sonner';
 import type { Preview, ReflectionItem } from '#lib/types/habits.js';
 
+type PendingItem = ReflectionItem & { requestId: string };
+
 export function createCaptureState(props: () => { userId: string; expanded: boolean }) {
 	const model = $state({
 		savedMessage: '',
@@ -14,7 +16,10 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 		outcome: 'completed' as 'completed' | 'missed',
 		inputText: '',
 		reflectionText: '',
-		reflectionItems: [] as ReflectionItem[],
+		reflectionItems: [] as PendingItem[],
+		reflectionSavedCount: 0,
+		autoMode: false,
+		autoSaving: false,
 		reviewingItem: -1,
 		replyText: '',
 		replyRequestId: '',
@@ -59,6 +64,21 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 				model.requestId = typeof draft.requestId === 'string' ? draft.requestId : '';
 				model.replyText = typeof draft.reply === 'string' ? draft.reply.slice(0, 2000) : '';
 				model.replyRequestId = typeof draft.replyRequestId === 'string' ? draft.replyRequestId : '';
+				if (Array.isArray(draft.reflectionItems)) {
+					model.reflectionText = model.inputText;
+					model.reflectionItems = draft.reflectionItems
+						.filter(
+							(item: PendingItem) =>
+								item &&
+								typeof item.text === 'string' &&
+								typeof item.requestId === 'string' &&
+								['completed', 'setback', 'habit', 'plan'].includes(item.kind)
+						)
+						.slice(0, 20);
+					model.reflectionSavedCount = Number.isSafeInteger(draft.reflectionSavedCount)
+						? draft.reflectionSavedCount
+						: 0;
+				}
 			}
 		} catch {
 			/* Storage may be disabled. Capture remains available. */
@@ -75,7 +95,7 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 		};
 	});
 
-	$effect(() => {
+	function persistDraft() {
 		if (!model.hydrated || !userId) return;
 		try {
 			if (model.inputText)
@@ -85,7 +105,9 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 						text: model.reflectionItems.length ? model.reflectionText : model.inputText,
 						requestId: model.reflectionItems.length ? '' : model.requestId,
 						reply: model.reflectionItems.length ? '' : model.replyText,
-						replyRequestId: model.reflectionItems.length ? '' : model.replyRequestId
+						replyRequestId: model.reflectionItems.length ? '' : model.replyRequestId,
+						reflectionItems: model.reflectionItems,
+						reflectionSavedCount: model.reflectionSavedCount
 					})
 				);
 			else localStorage.removeItem(storageKey);
@@ -93,7 +115,9 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 		} catch {
 			model.draftSaved = false;
 		}
-	});
+	}
+
+	$effect(persistDraft);
 
 	function resetPreview() {
 		target.occurrences = 1;
@@ -170,6 +194,7 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 		const paragraph =
 			model.reviewingItem === -1 &&
 			(model.inputText.length >= 180 || model.inputText.trim().includes('\n'));
+		let autoSave = false;
 		try {
 			const response = await fetch(paragraph ? '/api/reflection-breakdown' : '/api/process-flow', {
 				method: 'POST',
@@ -185,25 +210,32 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 				throw new Error(data.message || 'Could not read your entry. Please try again.');
 			if (paragraph) {
 				model.reflectionText = model.inputText;
-				model.reflectionItems = data.items;
-				return;
+				model.reflectionItems = data.items.map((item: ReflectionItem) => ({
+					...item,
+					requestId: crypto.randomUUID()
+				}));
+				model.reflectionSavedCount = 0;
+				persistDraft();
+				autoSave = model.autoMode;
+			} else {
+				model.preview = data;
+				model.selectedHabit = data.proposal.habitId || '';
+				model.outcome =
+					model.reflectionItems[model.reviewingItem]?.kind === 'setback'
+						? 'missed'
+						: (data.proposal.outcome ?? 'completed');
+				model.newHabitName = '';
 			}
-			model.preview = data;
-			model.selectedHabit = data.proposal.habitId || '';
-			model.outcome =
-				model.reflectionItems[model.reviewingItem]?.kind === 'setback'
-					? 'missed'
-					: (data.proposal.outcome ?? 'completed');
-			model.newHabitName = '';
 		} catch (error) {
 			model.message =
 				error instanceof Error ? error.message : 'Connection lost. Your words are still here.';
 		} finally {
 			model.busy = false;
 		}
+		if (autoSave) await saveAll();
 	}
 
-	async function save() {
+	async function save(automatic = false) {
 		if (!model.preview || model.busy || !model.online) return;
 		model.busy = true;
 		model.message = '';
@@ -249,10 +281,12 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 					(_, index) => index !== model.reviewingItem
 				);
 				model.reviewingItem = -1;
+				model.reflectionSavedCount++;
 			}
 			model.inputText = model.reflectionItems.length ? model.reflectionText : '';
 			resetPreview();
-			if (!model.savedSetback)
+			persistDraft();
+			if (!automatic && !model.savedSetback)
 				toast.success(
 					kind === 'activity'
 						? 'A little win, added to your story.'
@@ -261,10 +295,11 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 							: 'A new home for your growing habits.'
 				);
 			try {
-				await invalidate('app:habits');
+				if (!automatic) await invalidate('app:habits');
 			} catch {
 				toast.info('Your entry is saved. Refresh to see the latest progress.');
 			}
+			return true;
 		} catch (error) {
 			model.message =
 				error instanceof Error
@@ -279,23 +314,81 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 		if (!item || item.kind === 'plan' || model.busy) return;
 		resetPreview();
 		model.reviewingItem = index;
+		model.requestId = item.requestId;
 		model.inputText = item.text;
 		await submit();
 	}
 
 	function returnToReflection() {
 		model.reviewingItem = -1;
-		model.inputText = model.reflectionText;
+		model.inputText = model.reflectionItems.length ? model.reflectionText : '';
 		resetPreview();
 	}
 
 	function editReflection() {
 		returnToReflection();
+		if (model.reflectionSavedCount > 0)
+			model.inputText = model.reflectionItems.map(({ text }) => text).join('\n');
 		model.reflectionItems = [];
+		model.reflectionSavedCount = 0;
+	}
+
+	async function saveAll() {
+		if (model.busy || model.autoSaving || !model.online) return;
+		model.autoSaving = true;
+		let saved = 0;
+		try {
+			const candidates = model.reflectionItems.filter(
+				({ kind }) => kind === 'completed' || kind === 'setback'
+			);
+			for (const item of candidates) {
+				const index = model.reflectionItems.findIndex(
+					({ requestId }) => requestId === item.requestId
+				);
+				if (index < 0) continue;
+				await reviewItem(index);
+				const proposal = model.preview?.proposal;
+				const expected = item.kind === 'setback' ? 'missed' : 'completed';
+				if (
+					proposal?.type === 'activity' &&
+					proposal.habitId &&
+					proposal.occurredOn &&
+					proposal.confidence >= 0.9 &&
+					(proposal.outcome ?? 'completed') === expected &&
+					(await save(true))
+				)
+					saved++;
+				returnToReflection();
+			}
+			try {
+				if (saved) await invalidate('app:habits');
+			} catch {
+				toast.info('Your entries are saved. Refresh to see the latest progress.');
+			}
+		} finally {
+			model.autoSaving = false;
+			model.savedMessage = '';
+			model.message = saved
+				? saved + (saved === 1 ? ' entry saved.' : ' entries saved.')
+				: 'No entries could be safely matched. Your items are still ready for review.';
+		}
 	}
 
 	return {
 		target,
+		saveAll,
+		get autoSaving() {
+			return model.autoSaving;
+		},
+		get autoMode() {
+			return model.autoMode;
+		},
+		set autoMode(value: boolean) {
+			model.autoMode = value;
+		},
+		get reflectionSavedCount() {
+			return model.reflectionSavedCount;
+		},
 		reviewItem,
 		returnToReflection,
 		editReflection,
