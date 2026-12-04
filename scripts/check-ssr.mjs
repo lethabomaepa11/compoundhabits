@@ -78,6 +78,8 @@ try {
 		`/habit/${habitId}`,
 		'/habits',
 		'/capture',
+		'/capture?mode=manual',
+		'/review',
 		'/journal',
 		`/systems/${systemId}`
 	]) {
@@ -91,10 +93,17 @@ try {
 			assert.ok(html.includes('Read for twenty minutes.'));
 		if (path === '/habits' || path === '/journal' || path.startsWith('/systems/'))
 			assert.ok(html.includes('aria-current="page"'));
-		assert.ok(
-			html.includes('A little reading') ||
-				(path === '/capture' && html.includes('Start with your words.'))
-		);
+		if (path === '/') {
+			assert.ok(html.includes('Reflect on your progress'));
+			assert.doesNotMatch(html, /id="manual-tracking"|class="capture-input"/);
+		}
+		if (path === '/capture') {
+			assert.ok(html.includes('class="capture-input"'));
+			assert.doesNotMatch(html, /id="manual-tracking"|Create system manually/);
+		}
+		if (path.includes('mode=manual')) assert.ok(html.includes('id="manual-tracking"'));
+		if (path === '/review') assert.ok(html.includes('Save reflection'));
+		if (path === '/habits') assert.ok(html.includes('Create system manually'));
 		assert.equal(response.headers.get('cache-control'), 'private, no-store');
 	}
 	console.log(

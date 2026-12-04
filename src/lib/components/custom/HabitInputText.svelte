@@ -1,7 +1,6 @@
 <script lang="ts">
 	import {
 		ArrowUpRight,
-		Sparkles,
 		Check,
 		LoaderCircle,
 		Pencil,
@@ -18,10 +17,6 @@
 			<Check size={16} />{state.savedMessage} You can add another entry below.
 		</p>{/if}
 	<div class="capture-card">
-		<div class="capture-top">
-			<Sparkles size={15} class="capture-spark" /><span class="capture-label">A moment for you</span
-			><span class="eyebrow">Little actions. Lasting change.</span>
-		</div>
 		{#if state.preview}
 			<div class="capture-preview" aria-live="polite">
 				<p class="eyebrow">{state.labels[state.preview.proposal.type]}</p>
@@ -131,24 +126,6 @@
 					aria-label="Your intention or activity"
 					placeholder="What’s one small thing you did, or want to do?"
 					rows={expanded ? 5 : 2}></textarea>
-				{#if !state.inputText}<div class="capture-suggestions">
-						<button
-							type="button"
-							class="suggestion"
-							onclick={() => state.suggest('I want to read for 20 minutes each evening.')}
-							><span aria-hidden="true">↗</span> Build a reading habit</button
-						><button
-							type="button"
-							class="suggestion"
-							onclick={() => state.suggest('I walked for 20 minutes today.')}
-							>Log a little movement</button
-						><button
-							type="button"
-							class="suggestion"
-							onclick={() => state.suggest('Create a wellbeing system for my health habits.')}
-							>Start a wellbeing system</button
-						>
-					</div>{/if}
 				<div class="capture-bottom">
 					<span class="capture-hint" aria-live="polite"
 						>{#if state.busy}Finding a place for your words…{:else if !state.online}<WifiOff

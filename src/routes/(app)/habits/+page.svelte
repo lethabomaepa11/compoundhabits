@@ -3,7 +3,9 @@
 	import { Sprout, ArrowUpRight, Plus, Search } from '@lucide/svelte';
 	import { habitTone } from '#lib/progress.js';
 	import { createHabitDirectoryState } from '#lib/states/habit-directory.state.svelte.js';
-	let { data } = $props();
+	import DetailsForm from '#lib/components/custom/DetailsForm.svelte';
+	import SystemSuggestion from '#lib/components/custom/SystemSuggestion.svelte';
+	let { data, form } = $props();
 	const state = createHabitDirectoryState(() => ({ data }));
 </script>
 
@@ -15,7 +17,7 @@
 			<h1 class="serif">Your growing habits.</h1>
 			<p>A home for the things you keep making room for.</p>
 		</div>
-		<a class="btn" href={resolve('/(app)/capture')}><Plus size={15} />New habit</a>
+		<a class="btn" href={resolve('/(app)/capture') + '?mode=manual'}><Plus size={15} />New habit</a>
 	</div>
 	<label class="search-field"
 		><Search size={16} /><input
@@ -55,9 +57,15 @@
 					{#if !state.search}<a
 							class="text-link"
 							style="margin-top:12px"
-							href={resolve('/(app)/capture')}>Create your first habit <ArrowUpRight size={13} /></a
+							href={resolve('/(app)/capture') + '?mode=manual'}>Create your first habit <ArrowUpRight size={13} /></a
 						>{/if}
 				</div>
 			</div>{/each}
 	</div>
+	<section aria-label="Systems">
+		<DetailsForm label="Create system manually" feedback={form} />
+		{#if data.ai?.active && data.habits.length > 1}
+			<details class="panel"><summary>Organize related habits</summary><SystemSuggestion systems={data.systems} /></details>
+		{/if}
+	</section>
 </main>

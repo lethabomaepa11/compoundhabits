@@ -1,8 +1,6 @@
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
-export const load: PageServerLoad = ({ locals }) => {
+export const load: PageServerLoad = ({ locals, url }) => {
 	if (!locals.user) redirect(303, '/login');
+	return { manual: url.searchParams.get('mode') === 'manual' };
 };
-
-import { saveDetails } from '#lib/server/modules/habits/application/edit-details.js';
-export const actions = { details: saveDetails('createSystem') };
