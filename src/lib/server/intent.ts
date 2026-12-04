@@ -14,7 +14,8 @@ export const proposalSchema = z
 		message: z.string().trim().min(1).max(500),
 		occurredOn: z.iso.date().nullable(),
 		quantity: z.number().finite().min(0).max(1e9).nullable(),
-		unit: nullableText(40)
+		unit: nullableText(40),
+		outcome: z.enum(['completed', 'missed']).optional()
 	})
 	.strict();
 

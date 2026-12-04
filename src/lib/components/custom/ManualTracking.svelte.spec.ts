@@ -38,6 +38,7 @@ it('shows a unique exact match even when twenty partial matches precede it', asy
 	}));
 	habits.push({ id: 'reading', name: 'Read' });
 	render(ManualTracking, { habits });
+	await page.getByText('Add details or create a habit').click();
 	await page.getByRole('textbox', { name: 'Find a habit' }).fill('Read');
 	await expect
 		.element(page.getByRole('combobox', { name: 'Habit', exact: true }))

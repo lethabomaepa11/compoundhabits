@@ -34,7 +34,7 @@
 			<p>For finding your rhythm.</p>
 			<ul>
 				<li>Unlimited manual tracking</li>
-				<li>Seven days of AI access for new accounts</li>
+				<li>AI-assisted daily entries</li>
 				<li>Your habits, systems and journal history</li>
 				<li>Installable app</li>
 			</ul>

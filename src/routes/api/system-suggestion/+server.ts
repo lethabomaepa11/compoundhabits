@@ -9,7 +9,6 @@ import Groq from 'groq-sdk';
 import { env } from '#lib/server/env.js';
 import { getDB } from '#lib/server/db.js';
 import { readBody, requireSameOrigin, requireUser } from '#lib/server/http.js';
-import { aiAccess } from '#lib/server/modules/access/ai-access.js';
 import { reserveCapture } from '#lib/server/billing.js';
 
 const selection = z.strictObject({ id: z.uuid(), current: z.uuid().nullable() });
@@ -39,7 +38,6 @@ export const POST: RequestHandler = async (event) => {
 	const input = await readBody(event.request, command);
 	const db = getDB();
 	if (input.action === 'suggest') {
-		if (!(await aiAccess(user.id)).active) error(403, 'Your AI access has ended.');
 		const owned = await db.query<{ id: string; name: string; system_id: string | null }>(
 			select_habits,
 			[user.id]

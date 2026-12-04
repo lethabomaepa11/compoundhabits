@@ -1,15 +1,17 @@
-import { goto, invalidate } from '$app/navigation';
-import { resolve } from '$app/paths';
+import { invalidate } from '$app/navigation';
 import { onMount, tick } from 'svelte';
 import { toast } from 'svelte-sonner';
 import type { Preview } from '#lib/types/habits.js';
 
-export function createCaptureState(
-	props: () => { userId: string; expanded: boolean; manual: boolean }
-) {
+export function createCaptureState(props: () => { userId: string; expanded: boolean }) {
 	const model = $state({
 		savedMessage: '',
 		savedHabit: false,
+		savedSetback: false,
+		savedAdvice: '',
+		savedHabitId: '',
+		needsReflection: false,
+		outcome: 'completed' as 'completed' | 'missed',
 		inputText: '',
 		replyText: '',
 		replyRequestId: '',
@@ -138,6 +140,7 @@ export function createCaptureState(
 			model.replyRequestId = '';
 			model.replyText = '';
 			model.selectedHabit = data.proposal.habitId || '';
+			model.outcome = data.proposal.outcome ?? 'completed';
 			model.newHabitName = '';
 		} catch (error) {
 			model.message =
@@ -157,17 +160,6 @@ export function createCaptureState(
 		model.busy = true;
 		model.message = '';
 		model.savedMessage = '';
-		if (props().manual) {
-			try {
-				localStorage.setItem(storageKey, JSON.stringify({ text: model.inputText }));
-				await goto(resolve('/(app)/capture') + '?mode=manual');
-			} catch {
-				model.message = 'Could not carry your draft to manual entry. Your text is still here.';
-			} finally {
-				model.busy = false;
-			}
-			return;
-		}
 		model.requestId ||= crypto.randomUUID();
 		try {
 			const response = await fetch('/api/process-flow', {
@@ -184,6 +176,7 @@ export function createCaptureState(
 				throw new Error(data.message || 'Could not read your entry. Please try again.');
 			model.preview = data;
 			model.selectedHabit = data.proposal.habitId || '';
+			model.outcome = data.proposal.outcome ?? 'completed';
 			model.newHabitName = '';
 		} catch (error) {
 			model.message =
@@ -203,6 +196,7 @@ export function createCaptureState(
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({
 					entryId: model.preview.entryId,
+					...(model.preview.proposal.type === 'activity' ? { outcome: model.outcome } : {}),
 					...(needsTarget
 						? { target: { ...target, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone } }
 						: {}),
@@ -217,23 +211,32 @@ export function createCaptureState(
 			if (!response.ok)
 				throw new Error(data.message || 'Could not save just yet. Please try again.');
 			const kind = model.preview.proposal.type;
+			model.needsReflection = data.createdItem?.data?.needs_reflection === true;
+			model.savedHabitId = data.createdItem?.data?.habit_id ?? '';
+			model.savedSetback = kind === 'activity' && model.outcome === 'missed';
+			model.savedAdvice =
+				model.savedSetback && model.preview.proposal.outcome === 'missed'
+					? model.preview.proposal.message
+					: '';
 			model.savedHabit =
 				kind === 'habit' || (kind === 'activity' && model.selectedHabit === '__new__');
-			model.savedMessage =
-				kind === 'activity'
+			model.savedMessage = model.savedSetback
+				? 'Setback saved. Your target is unchanged.'
+				: kind === 'activity'
 					? 'Activity saved to your journal.'
 					: kind === 'habit'
 						? 'Your new habit is ready.'
 						: 'Your new system is ready.';
 			model.inputText = '';
 			resetPreview();
-			toast.success(
-				kind === 'activity'
-					? 'A little win, added to your story.'
-					: kind === 'habit'
-						? 'A new habit. A little possibility.'
-						: 'A new home for your growing habits.'
-			);
+			if (!model.savedSetback)
+				toast.success(
+					kind === 'activity'
+						? 'A little win, added to your story.'
+						: kind === 'habit'
+							? 'A new habit. A little possibility.'
+							: 'A new home for your growing habits.'
+				);
 			try {
 				await invalidate('app:habits');
 			} catch {
@@ -268,6 +271,24 @@ export function createCaptureState(
 		save,
 		get savedMessage() {
 			return model.savedMessage;
+		},
+		get savedSetback() {
+			return model.savedSetback;
+		},
+		get needsReflection() {
+			return model.needsReflection;
+		},
+		get savedHabitId() {
+			return model.savedHabitId;
+		},
+		get savedAdvice() {
+			return model.savedAdvice;
+		},
+		get outcome() {
+			return model.outcome;
+		},
+		set outcome(value: 'completed' | 'missed') {
+			model.outcome = value;
 		},
 		get savedHabit() {
 			return model.savedHabit;

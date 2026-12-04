@@ -83,7 +83,7 @@
 		</div>
 		<section class="desktop-entry" aria-labelledby="quick-entry-heading">
 			<h2 id="quick-entry-heading">Add an entry</h2>
-			<HabitInputText userId={data.profile?.id || ''} manual={!data.ai?.active} />
+			<HabitInputText userId={data.profile?.id || ''} />
 			<a class="text-link" href={resolve('/(app)/capture') + '?mode=manual'}>Add manually</a>
 		</section>
 		<div class="dashboard-grid">
@@ -110,6 +110,9 @@
 								<span class="habit-icon"><Check size={15} /></span>
 								<div class="journal-text">
 									<p>{activity.text}</p>
+									{#if activity.outcome === 'missed'}<span class="muted"
+											>Setback · does not count toward your target</span
+										>{/if}
 									<div class="journal-meta">
 										<a href={resolve('/(app)/habit/[slug]', { slug: activity.habit_id })}
 											>{activity.habit_name}</a

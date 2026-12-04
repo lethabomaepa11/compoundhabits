@@ -7,8 +7,8 @@
 
 <svelte:head><title>New entry · CompoundHabits</title></svelte:head>
 <main class="capture-workspace">
-	<h1 class="serif">New entry</h1>
-	{#if data.ai?.active && !data.manual}
+	<h1 class="serif">{data.manual ? 'Log an entry manually' : 'What happened today?'}</h1>
+	{#if !data.manual}
 		<HabitInputText userId={data.profile?.id || ''} expanded />
 		<a class="text-link" href={resolve('/(app)/capture') + '?mode=manual'}>Add manually</a>
 	{:else}
@@ -16,10 +16,9 @@
 			draftOwner={data.profile?.id}
 			habits={data.habits}
 			targets={data.targets}
-			ai={data.ai?.active}
+			ai
 			reminders={data.reminders}
 		/>
-		{#if data.ai?.active}<a class="text-link" href={resolve('/(app)/capture')}>Write naturally</a
-			>{/if}
+		<a class="text-link" href={resolve('/(app)/capture')}>Write naturally</a>
 	{/if}
 </main>

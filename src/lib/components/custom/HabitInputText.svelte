@@ -1,20 +1,31 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { ArrowUpRight, Check, LoaderCircle, Pencil, WifiOff, ShieldCheck } from '@lucide/svelte';
 	import { createCaptureState } from '#lib/states/capture.state.svelte.js';
 	import SaveCelebration from './SaveCelebration.svelte';
-	let {
-		userId = '',
-		expanded = false,
-		manual = false
-	}: { userId?: string; expanded?: boolean; manual?: boolean } = $props();
-	const state = createCaptureState(() => ({ userId, expanded, manual }));
+	let { userId = '', expanded = false }: { userId?: string; expanded?: boolean } = $props();
+	const state = createCaptureState(() => ({ userId, expanded }));
 </script>
 
 <section id="capture" aria-label="Add an entry" aria-busy={state.busy} class:expanded>
 	{#if state.savedMessage}
-		<SaveCelebration habit={state.savedHabit}
-			>{state.savedMessage} You can add another entry below.</SaveCelebration
-		>
+		{#if state.savedSetback}
+			<SaveCelebration setback>
+				<strong>{state.savedMessage}</strong>
+				{state.savedAdvice || 'What is one small change that could make it easier next time?'}
+				{#if state.savedHabitId}
+					<a
+						href={resolve('/(app)/habit/[slug]', { slug: state.savedHabitId }) +
+							(state.needsReflection ? '#setback-reflection' : '')}
+						>{state.needsReflection ? 'Reflect and find a smaller step' : 'Open habit'}</a
+					>
+				{/if}
+			</SaveCelebration>
+		{:else}
+			<SaveCelebration habit={state.savedHabit}
+				>{state.savedMessage} You can add another entry below.</SaveCelebration
+			>
+		{/if}
 	{/if}
 	<div class="capture-card">
 		{#if state.preview}
@@ -23,7 +34,7 @@
 				<h2 class="preview-title">
 					{state.preview.proposal.name ||
 						(state.preview.proposal.type === 'activity'
-							? 'That counts. Let’s keep it.'
+							? 'Review this activity'
 							: 'One small thing at a time.')}
 				</h2>
 				<blockquote class="preview-original">{state.inputText}</blockquote>
@@ -79,6 +90,13 @@
 								placeholder="Reading, morning walks, a little movement…"
 							/>
 						</div>{/if}
+					<label class="form-field"
+						>Outcome
+						<select bind:value={state.outcome}>
+							<option value="completed">Completed</option>
+							<option value="missed">Setback</option>
+						</select>
+					</label>
 					<div class="preview-details">
 						<span>{state.preview.proposal.occurredOn}</span
 						>{#if state.preview.proposal.quantity !== null}<span
@@ -152,16 +170,12 @@
 							/>Offline. Keep writing; review when you reconnect.{:else}<ShieldCheck
 								size={11}
 								style="display:inline;margin-right:4px"
-							/>{manual
-								? 'Choose a habit and save your entry manually.'
-								: 'Your words. You review before saving.'} <kbd>⌘ / Ctrl ↵</kbd>{/if}</span
+							/>Your words. You review before saving. <kbd>⌘ / Ctrl ↵</kbd>{/if}</span
 					><button
 						type="submit"
 						class="btn small"
 						disabled={state.busy || !state.online || state.inputText.trim().length < 4}
-						>{#if state.busy}<LoaderCircle size={14} class="spinner" />One moment{:else}{manual
-								? 'Continue manually'
-								: 'Review entry'}
+						>{#if state.busy}<LoaderCircle size={14} class="spinner" />One moment{:else}Review entry
 							<ArrowUpRight size={14} />{/if}</button
 					>
 				</div>

@@ -56,7 +56,8 @@ it('keeps reviewed records, deduplicates a manual save and reverses only the own
 			'010-reminder-reward-link.sql',
 			'011-reflection-coaching.sql',
 			'012-reminder-push.sql',
-			'013-habit-read-functions.sql'
+			'013-habit-read-functions.sql',
+			'014-activity-outcomes.sql'
 		])
 			await db.exec(migration(name));
 
@@ -98,6 +99,14 @@ it('keeps reviewed records, deduplicates a manual save and reverses only the own
 				"SELECT id FROM habits WHERE user_id='owner' AND name='Manual'"
 			)
 		).rows[0].id;
+		const setback = await db.query<{ id: string }>(
+			"INSERT INTO activities(user_id,habit_id,source,text,occurred_on,outcome) VALUES ('owner',$1,'manual','Slept at 1 AM','2026-12-04','missed') RETURNING id",
+			[manual]
+		);
+		expect(await currentTargets(pool, 'owner', '2026-12-04')).toMatchObject([
+			{ completed: 1, streak: 1, points: 6 }
+		]);
+		await db.query('DELETE FROM activities WHERE id=$1', [setback.rows[0].id]);
 		await db.query(scheduleTarget, ['owner', manual, '2026-12-04', 'month', 8]);
 		expect(await currentTargets(pool, 'owner', '2026-12-06')).toMatchObject([
 			{ frequency: 'week', occurrences: 1 }

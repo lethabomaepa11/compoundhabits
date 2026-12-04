@@ -14,7 +14,7 @@ import { fail, redirect } from '@sveltejs/kit';
 import { z } from 'zod';
 import { getDB } from '#lib/server/db.js';
 import { localDate } from '#lib/server/intent.js';
-import { aiAccess, trialEnd } from '#lib/server/modules/access/ai-access.js';
+import { trialEnd } from '#lib/server/modules/access/ai-access.js';
 import { previousPeriod } from '#lib/server/modules/reflections/reflection-period.js';
 import Groq from 'groq-sdk';
 import { env } from '#lib/server/env.js';
@@ -177,13 +177,7 @@ export const actions: Actions = {
 				]);
 			}
 			await db.query('COMMIT');
-			const access = await aiAccess(owner);
-			return {
-				message:
-					inserted.rowCount && !paid
-						? 'Reflection saved. AI access through ' + access.until.slice(0, 10) + '.'
-						: 'Reflection saved.'
-			};
+			return { message: 'Reflection saved.' };
 		} catch (cause) {
 			await db.query('ROLLBACK');
 			throw cause;

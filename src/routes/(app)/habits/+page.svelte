@@ -3,9 +3,7 @@
 	import { Sprout, ArrowUpRight, Plus, Search } from '@lucide/svelte';
 	import { habitTone } from '#lib/progress.js';
 	import { createHabitDirectoryState } from '#lib/states/habit-directory.state.svelte.js';
-	import DetailsForm from '#lib/components/custom/DetailsForm.svelte';
-	import SystemSuggestion from '#lib/components/custom/SystemSuggestion.svelte';
-	let { data, form } = $props();
+	let { data } = $props();
 	const state = createHabitDirectoryState(() => ({ data }));
 </script>
 
@@ -63,12 +61,4 @@
 				</div>
 			</div>{/each}
 	</div>
-	<section aria-label="Systems">
-		<DetailsForm label="Create system manually" feedback={form} />
-		{#if data.ai?.active && data.habits.length > 1}
-			<details class="panel">
-				<summary>Organize related habits</summary><SystemSuggestion systems={data.systems} />
-			</details>
-		{/if}
-	</section>
 </main>

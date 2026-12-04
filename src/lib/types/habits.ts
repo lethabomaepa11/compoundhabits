@@ -9,6 +9,7 @@ export type Habit = {
 	aliases?: string[];
 };
 export type Activity = {
+	outcome?: 'completed' | 'missed';
 	id: string;
 	text: string;
 	habit_id: string;
@@ -18,6 +19,7 @@ export type Activity = {
 	unit: string | null;
 };
 export type Proposal = {
+	outcome?: 'completed' | 'missed';
 	type: 'system' | 'habit' | 'activity' | 'clarify';
 	name: string | null;
 	description: string | null;

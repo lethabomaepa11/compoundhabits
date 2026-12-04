@@ -72,7 +72,12 @@
 			</nav>
 			<div class="rail-systems">
 				<p class="rail-label">
-					Your systems <span style="float:right">{data.systems.length}</span>
+					<a
+						href={resolve('/(app)/systems')}
+						aria-current={state.currentSection === 'systems' && !page.params.systemId
+							? 'page'
+							: undefined}>Your systems</a
+					> <span style="float:right">{data.systems.length}</span>
 				</p>
 				{#each data.systems as system (system.id)}<a
 						class="rail-system"
