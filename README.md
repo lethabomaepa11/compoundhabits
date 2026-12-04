@@ -92,3 +92,5 @@ The worker precaches app code, bundled fonts, icons, and a generic offline page.
 Run `pnpm test:pwa` after a build to verify the manifest and PNG dimensions and exercise the built worker's cache, offline fallback, private API exclusions, and update behavior in a simulated worker environment. `pnpm icons` regenerates the checked-in PNGs from the brand mark. Full device installation and visual verification still require a browser.
 
 `GET /api/health` returns 503 when the database or migration table is unavailable. Personalized responses and API responses use `Cache-Control: private, no-store`.
+
+See [QA staging setup](docs/staging.md) for the separate database, deployment, and Paystack sandbox.

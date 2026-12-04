@@ -1,0 +1,19 @@
+# CompoundHabits QA
+
+The staging URL is [compoundhabits-qa.vercel.app](https://compoundhabits-qa.vercel.app). Use a dedicated Vercel project named `compoundhabits-qa`, with `qa` as its production branch. The Vercel production environment within that project serves QA.
+
+## Local settings
+
+Copy `.env.example` to the ignored file `.env.qa.local`. Set `DATABASE_URL` to the QA database, generate a separate `BETTER_AUTH_SECRET`, and set `BETTER_AUTH_URL=https://compoundhabits-qa.vercel.app` for the deployed app. Use `http://127.0.0.1:5173` as the auth origin when testing through the local dev server.
+
+Run migrations from the revision being deployed:
+
+```sh
+node --env-file=.env.qa.local scripts/migrate.mjs
+```
+
+Copy the QA variables into **Settings → Environment Variables** in the QA Vercel project. Select its **Production** environment and deploy the `qa` branch. Keep `.env.qa.local` out of Git. Verify `/api/health` and sign in with a disposable QA account.
+
+## Paystack sandbox
+
+Use an `sk_test_` key and an R49 monthly test plan. Set `BILLING_ENABLED=true` after both are configured. The callback is `https://compoundhabits-qa.vercel.app/billing` and the webhook is `https://compoundhabits-qa.vercel.app/api/billing/webhook`. If Paystack supplies a test webhook signing secret, store it in `PAYSTACK_WEBHOOK_SECRET`. The test-key fallback is included in PR #21.
