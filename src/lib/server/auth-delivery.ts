@@ -1,10 +1,9 @@
 import { APIError } from 'better-auth/api';
 import { env } from './env.js';
-import { sendAuthEmail } from '#lib/services/MailService.js';
 
 export function authMethods() {
 	return {
-		email: !!(env.AUTH_EMAIL_FROM && env.MJ_APIKEY_PUBLIC && env.MJ_APIKEY_PRIVATE),
+		email: !!(env.AUTH_EMAIL_FROM && env.BREVO_API_KEY),
 		google: !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
 		phone:
 			env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN && env.TWILIO_VERIFY_SERVICE_SID
@@ -17,12 +16,24 @@ export function authMethods() {
 
 export async function deliverAuthEmail(email: string, subject: string, text: string) {
 	try {
-		await sendAuthEmail(email, subject, text);
-	} catch {
-		throw new APIError('SERVICE_UNAVAILABLE', {
-			message: 'Could not send an email. Try again shortly.'
+		const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+			method: 'POST',
+			headers: { 'api-key': env.BREVO_API_KEY, 'Content-Type': 'application/json' },
+			body: JSON.stringify({
+				sender: { email: env.AUTH_EMAIL_FROM, name: 'CompoundHabits' },
+				to: [{ email }],
+				subject,
+				textContent: text
+			}),
+			signal: AbortSignal.timeout(8000)
 		});
+		if (response.ok) return;
+	} catch {
+		// Keep provider responses and sign-in tokens out of authentication errors.
 	}
+	throw new APIError('SERVICE_UNAVAILABLE', {
+		message: 'Could not send an email. Try again shortly.'
+	});
 }
 
 export async function verifyPhoneRequest(

@@ -55,7 +55,7 @@ Attach `compoundhabits.mosaictalent.co.za` to the project, verify DNS and HTTPS,
 
 If explicitly authorized to reuse a Neon instance from another local project, `node scripts/bootstrap-neon.mjs <source-env-file>` creates a separate database named `compoundhabits` and writes this project's `.env`. It reuses the source connection's database role, but never accesses the source application's tables. A separate Neon project/role can be configured instead through `DATABASE_URL`.
 
-Passwordless sign-in uses Google or a Mailjet email link or code. Optional Twilio Verify delivers a code over WhatsApp or SMS to a phone previously linked in Settings. See the [QA authentication setup](docs/staging.md#passwordless-sign-in) for credentials and callback URLs.
+Passwordless sign-in uses Google or a Brevo email link or code. Optional Twilio Verify delivers a code over WhatsApp or SMS to a phone previously linked in Settings. See the [QA authentication setup](docs/staging.md#passwordless-sign-in) for credentials and callback URLs.
 
 ## Subscriptions
 

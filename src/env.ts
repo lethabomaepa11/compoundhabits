@@ -15,6 +15,7 @@ export const variables = defineEnvVars({
 	WAITLIST_OWNER_USER_ID: optional,
 	MJ_APIKEY_PUBLIC: optional,
 	AUTH_EMAIL_FROM: optional,
+	BREVO_API_KEY: optional,
 	GOOGLE_CLIENT_ID: optional,
 	GOOGLE_CLIENT_SECRET: optional,
 	AUTH_PHONE_CHANNEL: optional,
