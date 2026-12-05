@@ -68,6 +68,11 @@ export function validateProposal(value: unknown, habits: Habit[], systems: Habit
 		}
 		const record = normalized as Record<string, unknown>;
 		if (record.outcome === null) delete record.outcome;
+		if (record.message == null || (typeof record.message === 'string' && !record.message.trim()))
+			record.message =
+				record.type === 'clarify'
+					? 'What did you do, or what habit would you like to build?'
+					: 'Review the details before saving.';
 	}
 	const proposal = proposalSchema.parse(normalized);
 	if (proposal.habitId && !habits.some((habit) => habit.id === proposal.habitId)) {

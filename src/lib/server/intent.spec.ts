@@ -66,7 +66,6 @@ describe('intent validation', () => {
 				type: 'habit',
 				name: 'Ask one question in a meeting',
 				confidence: 0.99,
-				message: 'Choose how often.',
 				outcome: null
 			},
 			[],
