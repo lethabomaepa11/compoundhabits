@@ -1,4 +1,5 @@
 import Groq from 'groq-sdk';
+import { ZodError } from 'zod';
 import { env } from '#lib/server/env.js';
 
 type Provider = 'groq' | 'gemini';
@@ -90,7 +91,11 @@ export async function structuredAi<T>(request: JsonRequest<T>): Promise<T> {
 				task: request.task,
 				provider,
 				status,
-				errorType: cause instanceof Error ? cause.name : undefined
+				errorType: cause instanceof Error ? cause.name : undefined,
+				issues:
+					cause instanceof ZodError
+						? cause.issues.map(({ code, path }) => ({ code, field: path.join('.') }))
+						: undefined
 			});
 		}
 	}

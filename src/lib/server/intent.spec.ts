@@ -60,6 +60,20 @@ describe('intent validation', () => {
 	it('rejects fabricated or foreign record IDs', () => {
 		expect(() => validateProposal(proposal, [], [])).toThrow('not in the supplied context');
 	});
+	it('accepts a concrete habit when the provider omits irrelevant fields', () => {
+		const idea = validateProposal(
+			{
+				type: 'habit',
+				name: 'Ask one question in a meeting',
+				confidence: 0.99,
+				message: 'Choose how often.',
+				outcome: null
+			},
+			[],
+			[]
+		);
+		expect(idea).toMatchObject({ type: 'habit', occurredOn: null, quantity: null, habitId: null });
+	});
 	it('turns an uncertain interpretation into a question, never a saveable guess', () => {
 		const result = validateProposal({ ...proposal, confidence: 0.5 }, [habit], []);
 		expect(result.habitId).toBeNull();

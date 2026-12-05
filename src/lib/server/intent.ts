@@ -42,7 +42,7 @@ export const inputSchema = z
 	});
 
 export function validateProposal(value: unknown, habits: Habit[], systems: HabitSystem[]) {
-	// Models occasionally express absent optional text as an empty string.
+	// Models can omit nullable fields or express absent text as an empty string.
 	// Normalize absence only; never fabricate content or accept malformed IDs/dates.
 	const normalized =
 		value && typeof value === 'object' && !Array.isArray(value)
@@ -56,11 +56,18 @@ export function validateProposal(value: unknown, habits: Habit[], systems: Habit
 			'systemId',
 			'habitId',
 			'occurredOn',
-			'unit'
+			'unit',
+			'quantity'
 		]) {
 			const record = normalized as Record<string, unknown>;
-			if (typeof record[field] === 'string' && !record[field].trim()) record[field] = null;
+			if (
+				record[field] === undefined ||
+				(typeof record[field] === 'string' && !record[field].trim())
+			)
+				record[field] = null;
 		}
+		const record = normalized as Record<string, unknown>;
+		if (record.outcome === null) delete record.outcome;
 	}
 	const proposal = proposalSchema.parse(normalized);
 	if (proposal.habitId && !habits.some((habit) => habit.id === proposal.habitId)) {
