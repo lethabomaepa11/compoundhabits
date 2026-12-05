@@ -170,9 +170,10 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 				throw new Error(data.message || 'Could not read your reply. Please try again.');
 			model.preview = data;
 			model.inputText = data.text;
-			model.requestId = model.replyRequestId;
+			model.requestId = data.entryId;
 			model.replyRequestId = '';
 			model.replyText = '';
+			if (data.resumed) toast.info('Reopened your latest review.');
 			selectProposedHabit(data.proposal);
 			model.outcome =
 				model.reflectionItems[model.reviewingItem]?.kind === 'setback'

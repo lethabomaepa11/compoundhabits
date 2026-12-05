@@ -33,6 +33,7 @@ export type Proposal = {
 	unit: string | null;
 };
 export type Preview = {
+	resumed?: boolean;
 	text: string;
 	entryId: string;
 	proposal: Proposal;

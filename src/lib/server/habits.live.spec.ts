@@ -122,9 +122,10 @@ it.runIf(live)(
 		expect(answer.text).toContain('Yesterday');
 		const retry = await preview(event('/api/process-flow', body, other));
 		expect((await retry.json()).entryId).toBe(answer.entryId);
-		await expect(
-			preview(event('/api/process-flow', { ...body, requestId: randomUUID() }, other))
-		).rejects.toMatchObject({ status: 409 });
+		const resumed = await preview(
+			event('/api/process-flow', { ...body, requestId: randomUUID() }, other)
+		);
+		expect(await resumed.json()).toMatchObject({ entryId: answer.entryId, resumed: true });
 		await expect(
 			preview(event('/api/process-flow', { ...body, text: 'Today' }, other))
 		).rejects.toMatchObject({ status: 409 });
