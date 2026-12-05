@@ -1,5 +1,6 @@
 <script lang="ts">
 	import PhoneAccess from '#lib/components/custom/PhoneAccess.svelte';
+	import ProductFeedback from '#lib/components/custom/ProductFeedback.svelte';
 	import { createPushReminderSettings } from '#lib/states/push-reminder-settings.svelte.js';
 	let { data, form } = $props();
 	const push = createPushReminderSettings();
@@ -42,6 +43,10 @@
 			onclick={() => push.notifications(false)}>Disable notifications on this device</button
 		>
 		{#if push.model.message}<p role="status">{push.model.message}</p>{/if}
+	</section>
+	<section class="panel" aria-labelledby="settings-feedback">
+		<h2 id="settings-feedback">Feedback</h2>
+		<ProductFeedback context="settings" />
 	</section>
 </main>
 {#if data.phoneChannel}

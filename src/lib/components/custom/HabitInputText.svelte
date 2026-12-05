@@ -4,6 +4,7 @@
 	import { createCaptureState } from '#lib/states/capture.state.svelte.js';
 	import SaveCelebration from './SaveCelebration.svelte';
 	import ReviewPlannedTask from './ReviewPlannedTask.svelte';
+	import ProductFeedback from './ProductFeedback.svelte';
 	let { userId = '', expanded = false }: { userId?: string; expanded?: boolean } = $props();
 	const itemLabels = {
 		completed: 'Completed',
@@ -204,6 +205,12 @@
 							>
 						{/if}{/if}
 				</div>
+				{#if userId && capture.preview.proposal.type !== 'clarify' && capture.reviewingItem < 0}
+					{#key capture.preview.entryId}<ProductFeedback
+							context="review"
+							reviewId={capture.preview.entryId}
+						/>{/key}
+				{/if}
 			{:else if capture.reflectionItems.length && capture.reviewingItem < 0}
 				<section class="capture-preview" aria-label="Reflection breakdown">
 					<h2 class="preview-title">Review your reflection</h2>
@@ -250,6 +257,12 @@
 						onclick={capture.editReflection}
 						>{capture.reflectionSavedCount ? 'Edit remaining items' : 'Edit reflection'}</button
 					>
+					{#if userId && capture.reflectionId}
+						{#key capture.reflectionId}<ProductFeedback
+								context="review"
+								reviewId={capture.reflectionId}
+							/>{/key}
+					{/if}
 				</section>
 			{:else}
 				<form onsubmit={capture.submit}>
@@ -300,6 +313,9 @@
 				</form>
 			{/if}
 			{#if capture.message}<p role="alert" class="capture-error">{capture.message}</p>{/if}
+			{#if userId && capture.saveFailed}<div class="draft-actions">
+					<ProductFeedback context="save_error" />
+				</div>{/if}
 			{#if capture.batchStatus}<p role="status" class="draft-actions">{capture.batchStatus}</p>{/if}
 			{#if capture.inputText.trim() && !capture.autoSaving}
 				<div class="draft-actions">
