@@ -2,77 +2,68 @@ import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
 import { authClient } from '#lib/auth-client.js';
 
-export function createAuthFormState(props: () => { signup: boolean }) {
+export function createAuthFormState() {
 	const model = $state({
 		name: '',
 		email: '',
-		password: '',
+		code: '',
+		step: 'email' as 'email' | 'code' | 'link',
 		busy: false,
-		message: '',
-		showPassword: false
+		message: ''
 	});
-
-	const signup = $derived(props().signup);
-
-	async function submit(event: SubmitEvent) {
-		event.preventDefault();
+	async function run(action: () => Promise<void>) {
 		if (model.busy) return;
 		model.busy = true;
 		model.message = '';
 		try {
-			const credentials = { email: model.email.trim(), password: model.password };
-			const result = signup
-				? await authClient.signUp.email({ ...credentials, name: model.name.trim() })
-				: await authClient.signIn.email(credentials);
-			if (result.error)
-				throw new Error(result.error.message || 'Something went wrong. Please try again.');
-			await goto(resolve('/(app)'), { refreshAll: true });
+			await action();
 		} catch (error) {
-			model.message =
-				error instanceof Error
-					? error.message
-					: 'We couldn’t connect. Your details are still here; try again.';
+			model.message = error instanceof Error ? error.message : 'Could not sign in. Try again.';
 		} finally {
 			model.busy = false;
 		}
 	}
-	return {
-		submit,
-		get name() {
-			return model.name;
-		},
-		set name(value: typeof model.name) {
-			model.name = value;
-		},
-		get email() {
-			return model.email;
-		},
-		set email(value: typeof model.email) {
-			model.email = value;
-		},
-		get password() {
-			return model.password;
-		},
-		set password(value: typeof model.password) {
-			model.password = value;
-		},
-		get busy() {
-			return model.busy;
-		},
-		set busy(value: typeof model.busy) {
-			model.busy = value;
-		},
-		get message() {
-			return model.message;
-		},
-		set message(value: typeof model.message) {
-			model.message = value;
-		},
-		get showPassword() {
-			return model.showPassword;
-		},
-		set showPassword(value: typeof model.showPassword) {
-			model.showPassword = value;
-		}
-	};
+	function send(method: 'link' | 'code') {
+		return run(async () => {
+			const email = model.email.trim();
+			const result =
+				method === 'link'
+					? await authClient.signIn.magicLink({
+							email,
+							name: model.name.trim() || undefined,
+							callbackURL: '/',
+							errorCallbackURL: '/login'
+						})
+					: await authClient.emailOtp.sendVerificationOtp({ email, type: 'sign-in' });
+			if (result.error) throw new Error(result.error.message || 'Could not send the email.');
+			model.step = method;
+		});
+	}
+	function verify() {
+		return run(async () => {
+			const result = await authClient.signIn.emailOtp({
+				email: model.email.trim(),
+				otp: model.code,
+				name: model.name.trim() || undefined
+			});
+			if (result.error) throw new Error(result.error.message || 'Could not verify that code.');
+			await goto(resolve('/(app)'), { refreshAll: true });
+		});
+	}
+	function google() {
+		return run(async () => {
+			const result = await authClient.signIn.social({
+				provider: 'google',
+				callbackURL: '/',
+				errorCallbackURL: '/login'
+			});
+			if (result.error) throw new Error(result.error.message || 'Could not start Google sign-in.');
+		});
+	}
+	function editEmail() {
+		model.code = '';
+		model.step = 'email';
+		model.message = '';
+	}
+	return { model, send, verify, google, editEmail };
 }

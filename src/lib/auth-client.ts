@@ -1,2 +1,5 @@
 import { createAuthClient } from 'better-auth/svelte';
-export const authClient = createAuthClient();
+import { emailOTPClient, magicLinkClient, phoneNumberClient } from 'better-auth/client/plugins';
+export const authClient = createAuthClient({
+	plugins: [emailOTPClient(), magicLinkClient(), phoneNumberClient()]
+});

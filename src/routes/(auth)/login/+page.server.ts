@@ -1,4 +1,7 @@
-import { submitAuthForm } from '#lib/server/auth-form.js';
-import type { Actions } from './$types';
+import { authMethods } from '#lib/server/auth-delivery.js';
+import type { PageServerLoad } from './$types';
 
-export const actions = { default: submitAuthForm('sign-in') } satisfies Actions;
+export const load: PageServerLoad = ({ url }) => ({
+	methods: authMethods(),
+	signInFailed: url.searchParams.has('error')
+});

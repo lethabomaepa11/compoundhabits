@@ -9,6 +9,22 @@ function getMailjet() {
 	return Mailjet.apiConnect(env.MJ_APIKEY_PUBLIC, env.MJ_APIKEY_PRIVATE);
 }
 
+export async function sendAuthEmail(email: string, subject: string, text: string) {
+	if (!env.AUTH_EMAIL_FROM) throw new Error('Authentication email sender is not configured');
+	await getMailjet()
+		.post('send', { version: 'v3.1' })
+		.request({
+			Messages: [
+				{
+					From: { Email: env.AUTH_EMAIL_FROM, Name: 'CompoundHabits' },
+					To: [{ Email: email }],
+					Subject: subject,
+					TextPart: text
+				}
+			]
+		});
+}
+
 //the main function to be called
 export function sendEmail(user: MailUser, mail: Mail) {
 	return request(new MailUser('noreply@titanisys.co.za', 'Titanisys'), user, mail)

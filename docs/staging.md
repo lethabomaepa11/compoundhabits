@@ -24,6 +24,14 @@ Set `GEMINI_API_KEY` and `GEMINI_MODEL` in the QA project to exercise live fallb
 
 Use an `sk_test_` key and an R49 monthly test plan. Set `BILLING_ENABLED=true` after both are configured. The callback is `https://compoundhabits-qa.vercel.app/billing` and the webhook is `https://compoundhabits-qa.vercel.app/api/billing/webhook`. If Paystack supplies a test webhook signing secret, store it in `PAYSTACK_WEBHOOK_SECRET`. The test-key fallback is included in PR #21.
 
+## Passwordless sign-in
+
+Register a Google OAuth web client with the QA redirect URI `https://compoundhabits-qa.vercel.app/api/auth/callback/google`. For local testing use `http://127.0.0.1:5173/api/auth/callback/google`. Store the credentials as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+
+Set `MJ_APIKEY_PUBLIC`, `MJ_APIKEY_PRIVATE` and `AUTH_EMAIL_FROM` for magic links and one-time email codes. The sender must be verified in Mailjet. Configure email delivery before promoting the passwordless release. Test a first sign-in and an existing account using its original email address.
+
+For phone sign-in, apply migration 017 and configure `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_VERIFY_SERVICE_SID`. Set `AUTH_PHONE_CHANNEL=whatsapp` for WhatsApp or `AUTH_PHONE_CHANNEL=sms` for SMS. Enable that channel in the Verify service first. Users sign in with email or Google, link a phone in Settings, then can use that phone for later sign-ins. Verify enrollment, wrong-code rejection and sign-in to the original account on QA before enabling the phone option in production.
+
 ## App reminders
 
 QA uses its own VAPID credentials and dispatch secret. Enable device notifications and choose **Send daily app reminders** in Settings. The defaults are 09:00, 12:00, and 21:00 in the subscribed device's time zone. The GitHub scheduler uses QA_CRON_SECRET and QA_PUSH_REMINDERS_ENABLED after the workflow reaches main.

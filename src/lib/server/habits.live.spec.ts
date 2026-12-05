@@ -12,12 +12,51 @@ import type { Preview } from '#lib/types/habits.js';
 
 // In-process handlers: no browser automation or requests to a running local server.
 vi.mock('#lib/server/env.js', () => ({ env: process.env }));
+const { outbox } = vi.hoisted(() => ({ outbox: new Map<string, string>() }));
+vi.mock('./auth-delivery.js', () => ({
+	authMethods: () => ({ email: true, google: false, phone: 'whatsapp' }),
+	deliverAuthEmail: async (address: string, _subject: string, text: string) => {
+		outbox.set(address, text);
+	},
+	verifyPhoneRequest: async (action: string, fields: Record<string, string>) =>
+		Response.json({
+			status: action === 'VerificationCheck' && fields.Code === '741852' ? 'approved' : 'pending'
+		})
+}));
 const live = process.env.LIVE_TESTS === '1';
 const createdUsers: string[] = [];
 let user: NonNullable<App.Locals['user']>;
 let other: NonNullable<App.Locals['user']>;
-const password = `Test-${randomUUID()}`;
 const email = `smoke-${randomUUID()}@example.com`;
+
+function authRequest(path: string, body?: object, headers?: Headers) {
+	const url = new URL(path, process.env.BETTER_AUTH_URL);
+	return getAuth().handler(
+		new Request(
+			url,
+			body
+				? {
+						method: 'POST',
+						headers: {
+							'Content-Type': 'application/json',
+							origin: url.origin,
+							cookie: headers?.get('cookie') ?? ''
+						},
+						body: JSON.stringify(body)
+					}
+				: undefined
+		)
+	);
+}
+
+function sessionHeaders(response: Response) {
+	return new Headers({
+		cookie: response.headers
+			.getSetCookie()
+			.map((value) => value.split(';')[0])
+			.join('; ')
+	});
+}
 
 beforeAll(async () => {
 	if (!live) return;
@@ -28,12 +67,22 @@ beforeAll(async () => {
 	)
 		throw new Error('Use a CompoundHabits database for live tests');
 	for (const address of [email, `smoke-${randomUUID()}@example.com`]) {
-		const result = await getAuth().api.signUpEmail({
-			body: { name: 'Disposable Smoke Test', email: address, password }
+		const send = await authRequest('/api/auth/sign-in/magic-link', {
+			email: address,
+			name: 'Disposable Smoke Test',
+			callbackURL: '/'
 		});
-		createdUsers.push(result.user.id);
-		if (!user) user = result.user;
-		else other = result.user;
+		expect(send.ok).toBe(true);
+		const link = outbox.get(address)?.match(/https?:\/\/\S+/)?.[0];
+		expect(link).toBeDefined();
+		const response = await authRequest(link!);
+		const session = await getAuth().api.getSession({ headers: sessionHeaders(response) });
+		expect(session?.user.email).toBe(address);
+		createdUsers.push(session!.user.id);
+		if (!user) user = session!.user;
+		else other = session!.user;
+		const replay = await authRequest(link!);
+		expect(await getAuth().api.getSession({ headers: sessionHeaders(replay) })).toBeNull();
 	}
 }, 60000);
 
@@ -143,24 +192,62 @@ it.runIf(live)(
 );
 
 it.runIf(live)(
-	'authenticates real accounts, rejects bad passwords, and revokes a session',
+	'uses a one-time email code for the existing account, blocks passwords, and revokes the session',
 	async () => {
-		await expect(
-			getAuth().api.signInEmail({ body: { email, password: 'wrong-password' } })
-		).rejects.toBeDefined();
-		const response = await getAuth().api.signInEmail({
-			body: { email, password },
-			asResponse: true
+		const password = await authRequest('/api/auth/sign-in/email', {
+			email,
+			password: 'not-enabled'
 		});
+		expect(password.ok).toBe(false);
+		const send = await authRequest('/api/auth/email-otp/send-verification-otp', {
+			email,
+			type: 'sign-in'
+		});
+		expect(send.ok).toBe(true);
+		const otp = outbox.get(email)?.match(/\b\d{6}\b/)?.[0];
+		expect(otp).toBeDefined();
+		const response = await authRequest('/api/auth/sign-in/email-otp', { email, otp });
 		expect(response.status).toBe(200);
-		const cookie = response.headers
-			.getSetCookie()
-			.map((value) => value.split(';')[0])
-			.join('; ');
-		expect(cookie.length).toBeGreaterThan(0);
-		const headers = new Headers({ cookie });
+		const headers = sessionHeaders(response);
+		const replay = await authRequest('/api/auth/sign-in/email-otp', { email, otp });
+		expect(replay.ok).toBe(false);
 		const session = await getAuth().api.getSession({ headers });
 		expect(session?.user.id).toBe(user.id);
+		const phoneNumber = '+2782' + String(Math.floor(Math.random() * 10_000_000)).padStart(7, '0');
+		const sendPhone = (session?: Headers) =>
+			authRequest('/api/auth/phone-number/send-otp', { phoneNumber }, session);
+		expect((await sendPhone(headers)).ok).toBe(true);
+		const invalid = await authRequest(
+			'/api/auth/phone-number/verify',
+			{
+				phoneNumber,
+				code: '123456',
+				updatePhoneNumber: true,
+				disableSession: true
+			},
+			headers
+		);
+		expect(invalid.ok).toBe(false);
+		const link = await authRequest(
+			'/api/auth/phone-number/verify',
+			{
+				phoneNumber,
+				code: '741852',
+				updatePhoneNumber: true,
+				disableSession: true
+			},
+			headers
+		);
+		expect(link.ok).toBe(true);
+		expect((await sendPhone()).ok).toBe(true);
+		const phoneSignIn = await authRequest('/api/auth/phone-number/verify', {
+			phoneNumber,
+			code: '741852'
+		});
+		expect(phoneSignIn.ok).toBe(true);
+		expect(
+			(await getAuth().api.getSession({ headers: sessionHeaders(phoneSignIn) }))?.user.id
+		).toBe(user.id);
 		await getAuth().api.signOut({ headers });
 		expect(await getAuth().api.getSession({ headers })).toBeNull();
 	},
