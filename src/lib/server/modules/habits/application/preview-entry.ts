@@ -55,7 +55,8 @@ export class PreviewEntry {
 			seen.add(id);
 			const reply = await repository.find(id);
 			if (!reply) break;
-			const next = reply.proposal.type === 'clarify' ? await repository.replyId(id) : undefined;
+			const next: string | undefined =
+				reply.proposal.type === 'clarify' ? await repository.replyId(id) : undefined;
 			if (!next)
 				return {
 					entryId: id,

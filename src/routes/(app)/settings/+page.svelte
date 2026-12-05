@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PhoneAccess from '#lib/components/custom/PhoneAccess.svelte';
 	import { createPushReminderSettings } from '#lib/states/push-reminder-settings.svelte.js';
 	let { data, form } = $props();
 	const push = createPushReminderSettings();
@@ -43,3 +44,9 @@
 		{#if push.model.message}<p role="status">{push.model.message}</p>{/if}
 	</section>
 </main>
+{#if data.phoneChannel}
+	<section class="panel" aria-labelledby="linked-phone">
+		<h2 id="linked-phone">Phone sign-in</h2>
+		<PhoneAccess channel={data.phoneChannel} link />
+	</section>
+{/if}

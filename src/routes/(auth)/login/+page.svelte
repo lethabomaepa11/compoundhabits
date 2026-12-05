@@ -1,6 +1,6 @@
 <script lang="ts">
 	import AuthForm from '#lib/components/custom/AuthForm.svelte';
-	let { form } = $props();
+	let { data } = $props();
 </script>
 
-<AuthForm error={form?.message} />
+<AuthForm methods={data.methods} signInFailed={data.signInFailed} />

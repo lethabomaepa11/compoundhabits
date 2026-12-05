@@ -27,7 +27,7 @@ For device reminders, set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJEC
 - Svelte 5.57, SvelteKit 3.1, Vite 8.3, and Tailwind CSS 4.3 for the application.
 - TypeScript 6.0 (the latest compiler API supported by SvelteKit and svelte-check), ESLint 10, and Vitest 5.
 - Neon Postgres for application data, accounts, and sessions.
-- Better Auth for email/password authentication, password hashing, session cookies, and auth rate limits.
+- Better Auth for passwordless sign-in, session cookies, and auth rate limits.
 - Groq and optional Gemini for structured interpretation, reflection breakdown, system suggestions and coaching recaps. Configure `GEMINI_API_KEY` and `GEMINI_MODEL` to enable provider failover.
 
 No Supabase, Hugging Face, embeddings, or vector database is required. The server ranks up to 100 of the user's habits with Postgres full-text search and supplies a compact directory to Groq. The model can match synonyms within this directory; it cannot execute SQL or choose records outside it. The server validates the response schema and IDs and stores a pending proposal with the original text. Only a confirmed, server-stored proposal can write a habit, system, or activity.
@@ -55,7 +55,7 @@ Attach `compoundhabits.mosaictalent.co.za` to the project, verify DNS and HTTPS,
 
 If explicitly authorized to reuse a Neon instance from another local project, `node scripts/bootstrap-neon.mjs <source-env-file>` creates a separate database named `compoundhabits` and writes this project's `.env`. It reuses the source connection's database role, but never accesses the source application's tables. A separate Neon project/role can be configured instead through `DATABASE_URL`.
 
-The unused email helper reads optional `MJ_APIKEY_PUBLIC` and `MJ_APIKEY_PRIVATE` only when sending mail. Email verification and password recovery are not configured in this prototype.
+Passwordless sign-in uses Google or a Brevo email link or code. Optional Twilio Verify delivers a code over WhatsApp or SMS to a phone previously linked in Settings. See the [QA authentication setup](docs/staging.md#passwordless-sign-in) for credentials and callback URLs.
 
 ## Subscriptions
 
@@ -73,7 +73,7 @@ pnpm build
 
 `pnpm test:live` tests the backend in-process against real Neon and Groq services. It creates disposable test accounts, checks authentication and interpretation/confirmation flows, and removes only accounts created by that run. It refuses databases whose name is not `compoundhabits`. It incurs Groq requests and requires network access. It does not launch a browser.
 
-After building, `pnpm test:ssr` dispatches requests to the production server in memory. It verifies public pages, authentication through the real router, database health, and signed-in dashboard/habit rendering with disposable fixtures that are removed afterward. It does not open a browser.
+After building, `pnpm test:ssr` dispatches requests to the production server in memory. It verifies public pages, database health, and signed-in dashboard/habit rendering with disposable sessions that are removed afterward. The live auth suite covers the passwordless routes with simulated delivery.
 
 `pnpm test` includes browser component tests and requires Playwright Chromium. Browser UI verification is separate from the backend tests.
 
