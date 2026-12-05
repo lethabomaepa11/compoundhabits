@@ -124,10 +124,11 @@
 						</p>{/if}
 					{#if capture.preview.proposal.type === 'activity'}
 						<div class="form-field">
-							<label for="entry-habit">Where does this little win belong?</label><select
-								id="entry-habit"
-								bind:value={capture.selectedHabit}
-								disabled={capture.busy}
+							<label for="entry-habit"
+								>{capture.outcome === 'missed'
+									? 'Which habit was this setback for?'
+									: 'Where does this little win belong?'}</label
+							><select id="entry-habit" bind:value={capture.selectedHabit} disabled={capture.busy}
 								><option value="">Choose a habit</option
 								>{#each capture.preview.habits as habit (habit.id)}<option value={habit.id}
 										>{habit.name}</option
