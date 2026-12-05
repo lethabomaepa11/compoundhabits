@@ -3,6 +3,7 @@
 	import { ArrowUpRight, Check, LoaderCircle, Pencil, WifiOff, ShieldCheck } from '@lucide/svelte';
 	import { createCaptureState } from '#lib/states/capture.state.svelte.js';
 	import SaveCelebration from './SaveCelebration.svelte';
+	import ReviewPlannedTask from './ReviewPlannedTask.svelte';
 	let { userId = '', expanded = false }: { userId?: string; expanded?: boolean } = $props();
 	const itemLabels = {
 		completed: 'Completed',
@@ -224,7 +225,13 @@
 									<strong>{itemLabels[item.kind]}</strong>
 									<p>{item.text}</p>
 								</div>
-								{#if item.kind !== 'plan'}
+								{#if item.kind === 'plan'}
+									<ReviewPlannedTask
+										id={item.requestId}
+										text={item.text}
+										onSaved={() => capture.planSaved(item.requestId)}
+									/>
+								{:else}
 									<button
 										type="button"
 										class="btn secondary small"
@@ -235,9 +242,6 @@
 							</li>
 						{/each}
 					</ul>
-					{#if capture.reflectionItems.some((item) => item.kind === 'plan')}<p class="muted">
-							Future plans stay here for review and are not saved as completed entries.
-						</p>{/if}
 					<button
 						type="button"
 						class="text-link"

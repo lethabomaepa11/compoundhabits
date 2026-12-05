@@ -19,12 +19,14 @@ export function createWorkspaceState(props: () => { data: LayoutData }) {
 		'/habits': 'habits',
 		'/journal': 'journal',
 		'/systems': 'systems',
+		'/planner': 'planner',
 		'/settings': 'settings',
 		'/review': 'review'
 	} as const;
 	const sectionPath = $derived('/' + page.url.pathname.split('/')[1]);
 	const currentSection = $derived(
-		sections[sectionPath as keyof typeof sections] ?? (page.params.slug ? 'habit' : 'overview')
+		(sections as Partial<Record<string, (typeof sections)[keyof typeof sections]>>)[sectionPath] ??
+			(page.params.slug ? 'habit' : 'overview')
 	);
 
 	const sectionTitle = $derived(
@@ -35,6 +37,7 @@ export function createWorkspaceState(props: () => { data: LayoutData }) {
 			habits: 'My habits',
 			journal: 'Activity journal',
 			systems: 'Systems',
+			planner: 'Planner',
 			settings: 'Settings',
 			review: 'Review',
 			habit: 'Habit details',

@@ -424,6 +424,13 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 
 	return {
 		target,
+		planSaved(requestId: string) {
+			model.reflectionItems = model.reflectionItems.filter((item) => item.requestId !== requestId);
+			model.reflectionSavedCount++;
+			if (!model.reflectionItems.length) returnToReflection();
+			model.batchStatus = 'Task added to your planner.';
+			persistDraft();
+		},
 		saveAll,
 		saveAndReviewNext,
 		get hasNextReview() {

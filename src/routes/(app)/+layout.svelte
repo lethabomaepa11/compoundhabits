@@ -6,6 +6,7 @@
 		Layers,
 		Sprout,
 		BookOpen,
+		CalendarDays,
 		Plus,
 		Menu,
 		ChevronRight,
@@ -54,8 +55,7 @@
 					href={resolve('/(app)')}
 					class:active={state.currentSection === 'overview'}
 					aria-current={state.currentSection === 'overview' ? 'page' : undefined}
-					onclick={() => (state.menuOpen = false)}
-					><LayoutDashboard size={16} /> Overview</a
+					onclick={() => (state.menuOpen = false)}><LayoutDashboard size={16} /> Overview</a
 				>
 				<a
 					href={resolve('/(app)/habits')}
@@ -71,10 +71,20 @@
 					aria-current={state.currentSection === 'journal' ? 'page' : undefined}
 					onclick={() => (state.menuOpen = false)}><BookOpen size={16} /> Activity journal</a
 				>
-				<a href={resolve('/(app)/systems')}
+				<a
+					href={resolve('/(app)/planner')}
+					class:active={state.currentSection === 'planner'}
+					aria-current={state.currentSection === 'planner' ? 'page' : undefined}
+					onclick={() => (state.menuOpen = false)}><CalendarDays size={16} /> Planner</a
+				>
+				<a
+					href={resolve('/(app)/systems')}
 					class:active={state.currentSection === 'systems'}
-					aria-current={state.currentSection === 'systems' && !page.params.systemId ? 'page' : undefined}
-					onclick={() => (state.menuOpen = false)}><Layers size={16} /> Systems</a>
+					aria-current={state.currentSection === 'systems' && !page.params.systemId
+						? 'page'
+						: undefined}
+					onclick={() => (state.menuOpen = false)}><Layers size={16} /> Systems</a
+				>
 			</nav>
 			<div class="rail-systems">
 				<p class="rail-label">Your systems</p>
@@ -86,9 +96,7 @@
 						title={system.name}
 						onclick={() => (state.menuOpen = false)}>{system.name}</a
 					>
-				{:else}<p class="rail-empty">
-						No systems yet.
-					</p>{/each}
+				{:else}<p class="rail-empty">No systems yet.</p>{/each}
 			</div>
 			<a
 				class="rail-system"
@@ -103,10 +111,13 @@
 				class:active={state.currentSection === 'billing'}
 				aria-current={state.currentSection === 'billing' ? 'page' : undefined}>Your plan</a
 			>
-			<a class="rail-system" href={resolve('/(app)/settings')}
+			<a
+				class="rail-system"
+				href={resolve('/(app)/settings')}
 				class:active={state.currentSection === 'settings'}
 				aria-current={state.currentSection === 'settings' ? 'page' : undefined}
-				onclick={() => (state.menuOpen = false)}>Settings</a>
+				onclick={() => (state.menuOpen = false)}>Settings</a
+			>
 			<button
 				class="install-action"
 				style="color:#bdcdb0;margin-bottom:14px"
