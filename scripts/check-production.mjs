@@ -3,13 +3,13 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { parseEnv } from 'node:util';
 import pg from 'pg';
+import { createSmokeSession } from './auth-smoke-fixture.mjs';
 
 const origin = 'https://compoundhabits.mosaictalent.co.za';
 const env = parseEnv(readFileSync('.env', 'utf8'));
 assert.equal(new URL(env.DATABASE_URL).pathname, '/compoundhabits');
 const pool = new pg.Pool({ connectionString: env.DATABASE_URL, connectionTimeoutMillis: 15000 });
 const email = `production-check-${randomUUID()}@example.com`;
-const password = `Test-${randomUUID()}`;
 let userId;
 let cookie = '';
 async function request(path, body) {
@@ -42,19 +42,14 @@ try {
 		else await response.arrayBuffer();
 		console.log(`HTTPS ${path}: passed`);
 	}
-	const signup = await request('/api/auth/sign-up/email', {
-		email,
-		password,
-		name: 'Production Check'
-	});
-	assert.ok([200, 201].includes(signup.status), `Signup: ${signup.status}`);
-	userId = (await signup.json()).user.id;
-	const cookies = signup.headers.getSetCookie();
-	assert.ok(
-		cookies.some((value) => /;\s*Secure/i.test(value)),
-		'Secure production session cookie'
-	);
-	cookie = cookies.map((value) => value.split(';')[0]).join('; ');
+	({ userId, cookie } = await createSmokeSession(
+		pool,
+		{ ...env, BETTER_AUTH_URL: origin },
+		{
+			email,
+			name: 'Production Check'
+		}
+	));
 	for (const path of ['/', '/habits', '/journal', '/capture', '/billing']) {
 		const response = await request(path);
 		assert.equal(response.status, 200, path);

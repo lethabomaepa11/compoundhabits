@@ -3,6 +3,7 @@ import { parseEnv } from 'node:util';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
+import { createSmokeSession } from './auth-smoke-fixture.mjs';
 import { Server } from '../.svelte-kit/output/server/index.js';
 import { manifest } from '../.svelte-kit/output/server/manifest.js';
 
@@ -33,21 +34,9 @@ const email = `ssr-${randomUUID()}@example.com`;
 let userId;
 const pool = new pg.Pool({ connectionString: env.DATABASE_URL, connectionTimeoutMillis: 15000 });
 try {
-	const signup = await server.respond(
-		new Request(new URL('/api/auth/sign-up/email', env.BETTER_AUTH_URL), {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json', origin: env.BETTER_AUTH_URL },
-			body: JSON.stringify({ email, password: `Test-${randomUUID()}`, name: 'SSR Test' })
-		}),
-		{ getClientAddress: () => '127.0.0.1' }
-	);
-	assert.ok([200, 201].includes(signup.status), 'Account creation through the production router');
-	const account = await signup.json();
-	userId = account.user.id;
-	const cookie = signup.headers
-		.getSetCookie()
-		.map((value) => value.split(';')[0])
-		.join('; ');
+	const fixture = await createSmokeSession(pool, env, { email, name: 'SSR Test' });
+	userId = fixture.userId;
+	const { cookie } = fixture;
 	const habitId = randomUUID();
 	const systemId = randomUUID();
 	await pool.query('INSERT INTO habit_systems(id,user_id,name) VALUES ($1,$2,$3)', [

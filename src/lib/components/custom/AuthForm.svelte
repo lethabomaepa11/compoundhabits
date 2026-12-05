@@ -1,11 +1,21 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { ArrowRight, ArrowLeft, Eye, EyeOff, LoaderCircle, Sprout } from '@lucide/svelte';
+	import { ArrowLeft, Sprout } from '@lucide/svelte';
 	import Brand from './Brand.svelte';
 	import GrowthArt from './GrowthArt.svelte';
 	import { createAuthFormState } from '#lib/states/auth-form.state.svelte.js';
-	let { signup = false, error = '' }: { signup?: boolean; error?: string } = $props();
-	const state = createAuthFormState(() => ({ signup }));
+	import PhoneAccess from './PhoneAccess.svelte';
+	let {
+		signup = false,
+		signInFailed = false,
+		methods
+	}: {
+		signup?: boolean;
+		signInFailed?: boolean;
+		methods: { email: boolean; google: boolean; phone: 'sms' | 'whatsapp' | null };
+	} = $props();
+	const state = createAuthFormState();
+	const model = state.model;
 </script>
 
 <svelte:head
@@ -42,64 +52,91 @@
 					? 'Make a little room for the habits that matter to you.'
 					: 'A new day. A few small steps. Pick up where you left off.'}
 			</p>
-			<form method="POST" onsubmit={state.submit} aria-busy={state.busy}>
-				{#if state.message || error}<p role="alert" class="auth-error">
-						{state.message || error}
-					</p>{/if}{#if signup}<div class="form-field">
-						<label for="auth-name">What should we call you?</label><input
-							id="auth-name"
-							name="name"
-							bind:value={state.name}
-							required
-							minlength={2}
-							maxlength={100}
-							autocomplete="name"
-							placeholder="Your name"
-							disabled={state.busy}
-						/>
-					</div>{/if}
-				<div class="form-field">
-					<label for="auth-email">Email address</label><input
-						id="auth-email"
-						name="email"
-						type="email"
-						bind:value={state.email}
-						required
-						maxlength={254}
-						autocomplete="email"
-						placeholder="you@example.com"
-						disabled={state.busy}
-					/>
-				</div>
-				<div class="form-field">
-					<label for="auth-password">{signup ? 'Create a password' : 'Password'}</label>
-					<div class="password-wrap">
-						<input
-							id="auth-password"
-							name="password"
-							type={state.showPassword ? 'text' : 'password'}
-							bind:value={state.password}
-							required
-							minlength={signup ? 8 : 1}
-							maxlength={128}
-							autocomplete={signup ? 'new-password' : 'current-password'}
-							placeholder={signup ? 'At least 8 characters' : 'Your password'}
-							disabled={state.busy}
-						/><button
-							type="button"
-							aria-label={state.showPassword ? 'Hide password' : 'Show password'}
-							aria-pressed={state.showPassword}
-							onclick={() => (state.showPassword = !state.showPassword)}
-							>{#if state.showPassword}<EyeOff size={16} />{:else}<Eye size={16} />{/if}</button
-						>
-					</div>
-				</div>
-				<button type="submit" class="btn" disabled={state.busy}
-					>{#if state.busy}<LoaderCircle size={15} class="spinner" />Making a little space…{:else}{signup
-							? 'Let’s begin'
-							: 'Back to my space'}<ArrowRight size={15} />{/if}</button
+			{#if model.message || signInFailed}
+				<p role="alert" class="auth-error">{model.message || 'Could not complete sign-in. Try again or request a new email.'}</p>
+			{/if}
+			{#if methods.google}
+				<button type="button" class="btn secondary" disabled={model.busy} onclick={state.google}
+					>Continue with Google</button
 				>
-			</form>
+			{/if}
+			{#if methods.email}
+				{#if model.step === 'link'}
+					<p role="status">We sent a sign-in link to {model.email}. Open it to continue.</p>
+					<button type="button" class="text-link" onclick={state.editEmail}
+						>Use a different email</button
+					>
+				{:else}
+					<form
+						method="POST"
+						aria-busy={model.busy}
+						onsubmit={(event) => {
+							event.preventDefault();
+							if (model.step === 'code') void state.verify();
+							else
+								void state.send(
+									(event.submitter as HTMLButtonElement | null)?.value === 'code' ? 'code' : 'link'
+								);
+						}}
+					>
+						{#if model.step === 'email'}
+							{#if signup}<label class="form-field"
+									>Your name <input
+										bind:value={model.name}
+										autocomplete="name"
+										maxlength="100"
+										disabled={model.busy}
+									/></label
+								>{/if}
+							<label class="form-field"
+								>Email address <input
+									bind:value={model.email}
+									type="email"
+									autocomplete="email"
+									required
+									maxlength="254"
+									disabled={model.busy}
+								/></label
+							>
+							<button type="submit" class="btn" value="link" disabled={model.busy}
+								>Email me a sign-in link</button
+							>
+							<button type="submit" class="btn secondary" value="code" disabled={model.busy}
+								>Email me a code</button
+							>
+						{:else}
+							<p role="status">Enter the code sent to {model.email}.</p>
+							<label class="form-field"
+								>Sign-in code <input
+									bind:value={model.code}
+									inputmode="numeric"
+									autocomplete="one-time-code"
+									pattern={'[0-9]{6}'}
+									required
+									disabled={model.busy}
+								/></label
+							>
+							<button type="submit" class="btn" disabled={model.busy}>Verify code</button>
+							<button
+								type="button"
+								class="text-link"
+								disabled={model.busy}
+								onclick={() => state.send('code')}>Send a new code</button
+							>
+							<button
+								type="button"
+								class="text-link"
+								disabled={model.busy}
+								onclick={state.editEmail}>Change email</button
+							>
+						{/if}
+					</form>
+				{/if}
+			{/if}
+			{#if methods.phone && !signup}<PhoneAccess channel={methods.phone} />{/if}
+			{#if !methods.google && !methods.email && !methods.phone}<p role="status">
+					Sign-in is temporarily unavailable.
+				</p>{/if}
 			<p class="auth-switch">
 				{signup ? 'Already growing with us?' : 'A new beginning?'}
 				<a href={signup ? resolve('/(auth)/login') : resolve('/(auth)/signup')}
