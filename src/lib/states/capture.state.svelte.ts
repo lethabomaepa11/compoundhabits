@@ -130,6 +130,12 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 		model.message = '';
 	}
 
+	function selectProposedHabit(proposal: Preview['proposal']) {
+		const suggestedName = proposal.type === 'activity' && !proposal.habitId ? proposal.name : null;
+		model.selectedHabit = proposal.habitId || (suggestedName ? '__new__' : '');
+		model.newHabitName = suggestedName ?? '';
+	}
+
 	async function editWords() {
 		resetPreview();
 		await tick();
@@ -167,12 +173,11 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 			model.requestId = model.replyRequestId;
 			model.replyRequestId = '';
 			model.replyText = '';
-			model.selectedHabit = data.proposal.habitId || '';
+			selectProposedHabit(data.proposal);
 			model.outcome =
 				model.reflectionItems[model.reviewingItem]?.kind === 'setback'
 					? 'missed'
 					: (data.proposal.outcome ?? 'completed');
-			model.newHabitName = '';
 		} catch (error) {
 			model.message =
 				error instanceof Error
@@ -222,12 +227,11 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 				autoSave = model.autoMode;
 			} else {
 				model.preview = data;
-				model.selectedHabit = data.proposal.habitId || '';
+				selectProposedHabit(data.proposal);
 				model.outcome =
 					model.reflectionItems[model.reviewingItem]?.kind === 'setback'
 						? 'missed'
 						: (data.proposal.outcome ?? 'completed');
-				model.newHabitName = '';
 				saveSingle = model.reviewingItem === -1 && model.autoMode && canAutoSave(model.preview);
 			}
 		} catch (error) {
@@ -362,36 +366,35 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 		persistDraft();
 	}
 
-	function canAutoSave(preview: Preview | null, expected?: 'completed' | 'missed') {
+	function canAutoSave(preview: Preview | null, kind?: PendingItem['kind']) {
 		if (!preview) return false;
 		const proposal = preview.proposal;
+		if (proposal.confidence < 0.9) return false;
+		if (proposal.type === 'habit') return !!proposal.name && (!kind || kind === 'habit');
+		if (proposal.type !== 'activity' || !proposal.occurredOn || kind === 'habit') return false;
+		const outcome = proposal.outcome ?? 'completed';
+		if (kind && outcome !== (kind === 'setback' ? 'missed' : 'completed')) return false;
 		return (
-			proposal?.type === 'activity' &&
-			!!proposal.habitId &&
-			preview.habits.some((habit) => habit.id === proposal.habitId) &&
-			!!proposal.occurredOn &&
-			proposal.confidence >= 0.9 &&
-			(!expected || (proposal.outcome ?? 'completed') === expected)
+			preview.habits.some((habit) => habit.id === proposal.habitId) ||
+			(!proposal.habitId && !!proposal.name && outcome === 'completed')
 		);
 	}
 
 	async function saveAll() {
 		if (model.busy || model.autoSaving || !model.online) return;
+		const candidates = model.reflectionItems.filter(({ kind }) => kind !== 'plan');
+		if (!candidates.length) return;
 		model.autoSaving = true;
 		model.batchStatus = '';
 		let saved = 0;
 		try {
-			const candidates = model.reflectionItems.filter(
-				({ kind }) => kind === 'completed' || kind === 'setback'
-			);
 			for (const item of candidates) {
 				const index = model.reflectionItems.findIndex(
 					({ requestId }) => requestId === item.requestId
 				);
 				if (index < 0) continue;
 				await reviewItem(index);
-				const expected = item.kind === 'setback' ? 'missed' : 'completed';
-				if (canAutoSave(model.preview, expected) && (await save(true))) saved++;
+				if (canAutoSave(model.preview, item.kind) && (await save(true))) saved++;
 				returnToReflection();
 			}
 			try {
@@ -403,7 +406,7 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 			model.autoSaving = false;
 			model.savedMessage = '';
 			model.batchStatus = saved
-				? saved + (saved === 1 ? ' entry saved.' : ' entries saved.')
+				? saved + (saved === 1 ? ' item saved.' : ' items saved.')
 				: 'Choose Review to confirm the habit and details for each entry you want to save.';
 		}
 	}

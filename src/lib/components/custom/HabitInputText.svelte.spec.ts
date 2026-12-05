@@ -57,14 +57,16 @@ it.each([false, true])(
 			{ kind: 'plan', text: 'Tomorrow I will review my budget.' }
 		];
 		const habit = { id: 'habit', name: 'Daily practice' };
-		const fetch = vi.fn(async (url: string) => {
+		const fetch = vi.fn(async (url: string, options: RequestInit) => {
 			if (url === '/api/reflection-breakdown') return Response.json({ items });
-			if (url === '/api/process-flow')
+			if (url === '/api/process-flow') {
+				const isReading = JSON.parse(String(options.body)).text === items[1].text;
 				return Response.json({
 					entryId: 'entry',
 					proposal: {
 						type: 'activity',
-						habitId: habit.id,
+						habitId: isReading ? null : habit.id,
+						name: isReading ? 'Read a book' : null,
 						outcome: 'completed',
 						occurredOn: '2026-12-05',
 						confidence: 1
@@ -72,6 +74,7 @@ it.each([false, true])(
 					habits: [habit],
 					systems: []
 				});
+			}
 			return Response.json({ success: true });
 		});
 		vi.stubGlobal('fetch', fetch);
@@ -91,7 +94,12 @@ it.each([false, true])(
 			}
 			await expect.element(page.getByText('2 saved · 1 remaining')).toBeVisible();
 			await expect.element(page.getByText(items[2].text, { exact: true })).toBeVisible();
-			expect(fetch.mock.calls.filter(([url]) => url === '/api/activity')).toHaveLength(2);
+			const saves = fetch.mock.calls.filter(([url]) => url === '/api/activity');
+			expect(saves).toHaveLength(2);
+			expect(JSON.parse(String(saves[1][1].body))).toMatchObject({
+				newHabitName: 'Read a book',
+				target: { occurrences: 1, frequency: 'week' }
+			});
 			await page.getByRole('button', { name: 'Cancel reflection' }).click();
 			await page.getByRole('button', { name: 'Keep editing' }).click();
 			await expect.element(page.getByText(items[2].text, { exact: true })).toBeVisible();

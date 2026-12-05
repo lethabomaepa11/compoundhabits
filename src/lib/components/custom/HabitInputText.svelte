@@ -71,7 +71,7 @@
 				</div>
 			{/if}
 			{#if capture.autoSaving}
-				<p class="capture-preview" role="status">Saving entries with a clear habit match…</p>
+				<p class="capture-preview" role="status">Saving entries and habits…</p>
 			{:else if capture.preview}
 				<div class="capture-preview" aria-live="polite">
 					<p class="eyebrow">{capture.labels[capture.preview.proposal.type]}</p>
@@ -195,7 +195,7 @@
 				<section class="capture-preview" aria-label="Reflection breakdown">
 					<h2 class="preview-title">Review your reflection</h2>
 					<p>{capture.reflectionSavedCount} saved · {capture.reflectionItems.length} remaining</p>
-					{#if capture.reflectionItems.some((item) => item.kind === 'completed' || item.kind === 'setback')}
+					{#if capture.reflectionItems.some((item) => item.kind !== 'plan')}
 						<button
 							type="button"
 							class="btn small"
@@ -203,7 +203,7 @@
 							onclick={capture.saveAll}>Save all</button
 						>
 						<p class="muted">
-							Saves entries with a clear match. Anything that needs your input stays here.
+							Saves clear entries and habit ideas. New habits start at once a week.
 						</p>
 					{/if}
 					<ul>
@@ -256,7 +256,7 @@
 						<span
 							><strong>Auto-save</strong>
 							<small
-								>Save clear habit matches automatically. Review anything that needs your input.</small
+								>Save clear entries and habit ideas automatically. New habits start at once a week.</small
 							></span
 						>
 					</label>
@@ -269,7 +269,7 @@
 									size={11}
 									style="display:inline;margin-right:4px"
 								/>{capture.autoMode
-									? 'Clear matches save automatically.'
+									? 'Anything unclear stays ready for review.'
 									: 'Your words. You review before saving.'} <kbd>⌘ / Ctrl ↵</kbd>{/if}</span
 						><button
 							type="submit"
