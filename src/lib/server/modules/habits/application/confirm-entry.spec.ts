@@ -67,7 +67,8 @@ it('saves the reviewed activity and persists the same receipt', async () => {
 		habitId,
 		'2026-12-03',
 		20,
-		'minutes'
+		'minutes',
+		undefined
 	);
 	expect(repository.complete).toHaveBeenCalledWith('entry', receipt);
 });

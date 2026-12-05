@@ -1,5 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { inputSchema, localDate, validateProposal } from './intent';
+import { applyOpeningDate } from './reflect';
+
+it('keeps the opening reflection date with each activity without dating future plans', () => {
+	const items = [
+		{ kind: 'completed', text: 'Drank 750 ml of water.' },
+		{ kind: 'setback', text: 'Skipped meditation.' },
+		{ kind: 'plan', text: 'Review the budget tomorrow.' }
+	];
+	expect(
+		applyOpeningDate(items, 'Today was honestly a bit all over the place.', '2026-12-05')
+	).toEqual([
+		{ kind: 'completed', text: 'On 2026-12-05: Drank 750 ml of water.' },
+		{ kind: 'setback', text: 'On 2026-12-05: Skipped meditation.' },
+		items[2]
+	]);
+	expect(applyOpeningDate(items, 'Today I walked. Yesterday I ran.', '2026-12-05')).toEqual(items);
+});
 
 const habit = {
 	id: 'c07e9b49-9391-4fde-8f40-f9cc5151ce52',
@@ -42,6 +59,19 @@ describe('intent validation', () => {
 	});
 	it('rejects fabricated or foreign record IDs', () => {
 		expect(() => validateProposal(proposal, [], [])).toThrow('not in the supplied context');
+	});
+	it('accepts a concrete habit when the provider omits irrelevant fields', () => {
+		const idea = validateProposal(
+			{
+				type: 'habit',
+				name: 'Ask one question in a meeting',
+				confidence: 0.99,
+				outcome: null
+			},
+			[],
+			[]
+		);
+		expect(idea).toMatchObject({ type: 'habit', occurredOn: null, quantity: null, habitId: null });
 	});
 	it('turns an uncertain interpretation into a question, never a saveable guess', () => {
 		const result = validateProposal({ ...proposal, confidence: 0.5 }, [habit], []);

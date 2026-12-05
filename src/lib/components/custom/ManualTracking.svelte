@@ -9,19 +9,12 @@
 </script>
 
 <section id="manual-tracking" class="panel" aria-label="Manual tracking">
-	<h2 class="serif">Log a completion</h2>
-	{#each state.rows as { habit, target, due, label } (habit.id)}
+	{#each state.rows.filter((row) => row.due) as { habit, target, due } (habit.id)}
 		<div class="system-row">
 			<span
 				>{habit.name}{#if target}
 					· {target.completed} of {target.occurrences} this {target.frequency}{#if target.streak > 1}
 						· {target.streak} {target.frequency}s running{/if}{/if}</span
-			>
-			<button
-				class="btn secondary small"
-				disabled={!state.canRecord}
-				aria-label={label}
-				onclick={() => state.send('record', habit.id, due?.scheduled_on)}>Done</button
 			>
 			{#if due}
 				<button
@@ -72,8 +65,8 @@
 	{/if}
 	{#if state.currentTarget}
 		<p>{state.currentTarget.points} reward points</p>
-		<details>
-			<summary>Adjust next target</summary>
+		<section aria-label="Next target">
+			<h3>Next target</h3>
 			<label class="form-field"
 				>Occurrences <input type="number" min="1" bind:value={state.nextTarget} /></label
 			>
@@ -88,7 +81,7 @@
 				onclick={state.saveNextTarget}>Save next target</button
 			>
 			<p role="status">{state.feedback.targetMessage}</p>
-		</details>
+		</section>
 	{/if}
 	<form onsubmit={state.submit}>
 		{#if !state.fixedHabit}
@@ -103,13 +96,14 @@
 			<label class="form-field"
 				>Habit
 				<select bind:value={state.draft.selection}>
-					<option value="">New habit</option>
+					<option value="" disabled>Choose a habit</option>
+					<option value="__new__">Create a new habit</option>
 					{#each state.matching as habit (habit.id)}
 						<option value={habit.id}>{habit.name}</option>
 					{/each}
 				</select>
 			</label>
-		{/if}{#if !state.habitId}
+		{/if}{#if state.creatingHabit}
 			<label class="form-field"
 				>Habit name <input required bind:value={state.draft.name} maxlength="120" /></label
 			>

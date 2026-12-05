@@ -1,6 +1,7 @@
 WITH clock AS (SELECT now() AT TIME ZONE $2 AS local_now)
 		 SELECT r.habit_id,to_char(r.local_time,'HH24:MI') AS time,r.weekdays,
 		  clock.local_now::date::text AS scheduled_on,
+		  (extract(isodow FROM clock.local_now)=ANY(r.weekdays) AND o.closed_at IS NULL) AS pending_today,
 		  (extract(isodow FROM clock.local_now)=ANY(r.weekdays)
 		   AND clock.local_now::time>=r.local_time AND o.closed_at IS NULL
 		   AND (o.snoozed_until IS NULL OR o.snoozed_until<=now())) AS due

@@ -12,6 +12,7 @@ import { readBody, requireSameOrigin, requireUser } from '#lib/server/http.js';
 const commitSchema = z
 	.object({
 		entryId: z.uuid(),
+		outcome: z.enum(['completed', 'missed']).optional(),
 		target: z
 			.strictObject({
 				occurrences: z.number().int().min(1).max(2147483647),

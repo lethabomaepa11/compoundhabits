@@ -1,8 +1,12 @@
 <script lang="ts">
-	import { Check } from '@lucide/svelte';
+	import { Check, Sprout } from '@lucide/svelte';
 	import type { Snippet } from 'svelte';
 
-	let { habit = false, children }: { habit?: boolean; children: Snippet } = $props();
+	let {
+		habit = false,
+		setback = false,
+		children
+	}: { habit?: boolean; setback?: boolean; children: Snippet } = $props();
 	const ribbons = Array.from({ length: 24 }, (_, index) => ({
 		angle: (index * 360) / 24,
 		distance: 64 + ((index * 31) % 110),
@@ -11,11 +15,13 @@
 	}));
 </script>
 
-<div class="celebration" class:habit role="status">
+<div class="celebration" class:habit class:setback role="status">
 	<div class="scene" aria-hidden="true">
 		<div class="halo"></div>
 		<div class="ripple"></div>
-		{#if habit}
+		{#if setback}
+			<div class="medal"><Sprout size={36} /></div>
+		{:else if habit}
 			<div class="plant">
 				<span class="soil"></span>
 				<span class="stem"></span>
@@ -26,15 +32,15 @@
 		{:else}
 			<div class="medal"><Check size={48} strokeWidth={3} /></div>
 		{/if}
-		{#each ribbons as ribbon (ribbon.angle)}
-			<span
-				class="ribbon"
-				style:--angle={ribbon.angle + 'deg'}
-				style:--distance={ribbon.distance + 'px'}
-				style:--delay={ribbon.delay + 'ms'}
-				style:--ribbon-color={ribbon.color}
-			></span>
-		{/each}
+		{#if !setback}{#each ribbons as ribbon (ribbon.angle)}
+				<span
+					class="ribbon"
+					style:--angle={ribbon.angle + 'deg'}
+					style:--distance={ribbon.distance + 'px'}
+					style:--delay={ribbon.delay + 'ms'}
+					style:--ribbon-color={ribbon.color}
+				></span>
+			{/each}{/if}
 	</div>
 	<p class="receipt">{@render children()}</p>
 </div>
@@ -53,6 +59,14 @@
 		background: radial-gradient(ellipse at 50% 12%, #52754b, #183626 72%);
 		color: #fff8df;
 		text-align: center;
+	}
+
+	.setback .ripple {
+		display: none;
+	}
+	.setback .medal {
+		background: #e8efd0;
+		border-color: #c6d7a6;
 	}
 
 	.habit {

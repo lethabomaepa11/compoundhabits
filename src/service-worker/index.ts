@@ -45,9 +45,26 @@ self.addEventListener('push', (event) => {
 	} catch {
 		/* Generic reminder if the payload is unavailable. */
 	}
+	const message =
+		tag === 'daily-reflection-1'
+			? {
+					title: 'Start with today’s habits',
+					body: 'See what’s due and choose one habit to start with.'
+				}
+			: tag === 'daily-reflection-2'
+				? {
+						title: 'How is today going?',
+						body: 'Check your progress and log anything you’ve done.'
+					}
+				: tag === 'daily-reflection-3'
+					? {
+							title: 'Take a moment to reflect',
+							body: 'Write what happened today and what you want to try tomorrow.'
+						}
+					: { title: 'A habit is due', body: 'Open CompoundHabits to see your reminders.' };
 	event.waitUntil(
-		self.registration.showNotification('A habit is due', {
-			body: 'Open CompoundHabits to see your reminders.',
+		self.registration.showNotification(message.title, {
+			body: message.body,
 			icon: '/icons/icon-192.png',
 			tag
 		})
@@ -58,7 +75,15 @@ self.addEventListener('notificationclick', (event) => {
 	const habit = /^([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}):\d{4}-\d{2}-\d{2}$/i.exec(
 		event.notification.tag
 	);
-	event.waitUntil(self.clients.openWindow(habit ? '/habit/' + habit[1] : '/capture?mode=manual'));
+	const destination =
+		event.notification.tag === 'daily-reflection-3'
+			? '/capture'
+			: event.notification.tag.startsWith('daily-reflection-')
+				? '/'
+				: habit
+					? '/habit/' + habit[1]
+					: '/capture?mode=manual';
+	event.waitUntil(self.clients.openWindow(destination));
 });
 self.addEventListener('fetch', (event) => {
 	const { request } = event;

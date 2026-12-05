@@ -7,7 +7,7 @@ import { Server } from '../.svelte-kit/output/server/index.js';
 import { manifest } from '../.svelte-kit/output/server/manifest.js';
 
 // Backend integration only: requests are dispatched in memory, never to a browser or local server.
-const env = parseEnv(readFileSync('.env', 'utf8'));
+const env = parseEnv(readFileSync(process.argv[2] ?? '.env', 'utf8'));
 const server = new Server(manifest);
 await server.init({ env, read: (file) => readFileSync(`.svelte-kit/output/client/${file}`) });
 for (const path of ['/', '/login', '/signup', '/api/health']) {
@@ -25,9 +25,8 @@ for (const path of ['/', '/login', '/signup', '/api/health']) {
 }
 console.log('Production server-rendering and live database health checks passed.');
 
-assert.equal(
-	new URL(env.DATABASE_URL).pathname,
-	'/compoundhabits',
+assert.ok(
+	['/compoundhabits', '/compoundhabits_qa'].includes(new URL(env.DATABASE_URL).pathname),
 	'Use a CompoundHabits database for SSR fixtures'
 );
 const email = `ssr-${randomUUID()}@example.com`;
@@ -77,6 +76,8 @@ try {
 		'/',
 		`/habit/${habitId}`,
 		'/habits',
+		'/systems',
+		'/planner',
 		'/capture',
 		'/capture?mode=manual',
 		'/review',
@@ -105,7 +106,8 @@ try {
 		}
 		if (path.includes('mode=manual')) assert.ok(html.includes('id="manual-tracking"'));
 		if (path === '/review') assert.ok(html.includes('Save reflection'));
-		if (path === '/habits') assert.ok(html.includes('Create system manually'));
+		if (path === '/systems') assert.ok(html.includes('Organize manually'));
+		if (path === '/planner') assert.ok(html.includes('Add task'));
 		assert.equal(response.headers.get('cache-control'), 'private, no-store');
 	}
 	async function postForm(path, fields) {
@@ -119,7 +121,14 @@ try {
 			{ getClientAddress: () => '127.0.0.1' }
 		);
 	}
-	const created = await postForm('/habits?/details', { name: 'Morning routine', description: '' });
+	const created = await postForm('/systems?/create', {
+		system: JSON.stringify({
+			name: 'Morning routine',
+			description: '',
+			existing: [],
+			newHabits: []
+		})
+	});
 	assert.equal(created.status, 303);
 	const createdSystem = created.headers.get('location');
 	assert.match(createdSystem, /^\/systems\/[0-9a-f-]+$/);
@@ -147,7 +156,16 @@ try {
 		'Read a page'
 	);
 	assert.equal(
-		(await postForm('/habits?/details', { name: 'Morning practice', description: '' })).status,
+		(
+			await postForm('/systems?/create', {
+				system: JSON.stringify({
+					name: 'Morning practice',
+					description: '',
+					existing: [],
+					newHabits: []
+				})
+			})
+		).status,
 		409
 	);
 	const secondHabit = randomUUID();
@@ -209,7 +227,7 @@ try {
 		assert.equal(response.status, 200);
 		return response.text();
 	}
-	assert.ok((await captureHtml()).includes('id="manual-tracking"'));
+	assert.ok((await captureHtml()).includes('class="capture-input"'));
 	await pool.query(
 		"INSERT INTO activities(user_id,habit_id,source,text,occurred_on) VALUES ($1,$2,'manual','Past year',date_trunc('year',current_date)-interval '1 year')",
 		[userId, habitId]
@@ -287,7 +305,7 @@ try {
 			"UPDATE earned_ai_access SET expires_at=now()-interval '1 minute' WHERE user_id=$1",
 			[userId]
 		);
-		assert.ok((await captureHtml()).includes('id="manual-tracking"'));
+		assert.ok((await captureHtml()).includes('class="capture-input"'));
 		const history = await server.respond(
 			new Request(new URL('/review?period=week', env.BETTER_AUTH_URL), { headers: { cookie } }),
 			{ getClientAddress: () => '127.0.0.1' }

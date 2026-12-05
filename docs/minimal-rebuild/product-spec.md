@@ -10,7 +10,7 @@ Today the app interprets a sentence, asks for missing facts, lets the user choos
 
 Someone with one reading session logged this week closes a book after two more pages. They open Today and type “Read two pages at lunch today.” The app shows **Read after lunch · Today · 1 session**. Save records the entry. The same line now reads **2 of 3 sessions this week** and offers Undo. Tomorrow they can tap Done beside the habit. A brand-new account instead sees a proposed habit and confirms its target before the first save.
 
-First sign-up opens Today with “What did you do?” and a quieter **Create a habit** action. Display the end date of the seven-day AI trial. Use the first real entry to demonstrate automation. Ask for notification permission when someone sets a reminder. Every plan is ad-free.
+First sign-up opens Overview with access to **New entry**. Use the first real entry to demonstrate automation. Ask for notification permission when someone sets a reminder. Every plan is ad-free.
 
 | Place | Primary action | Detail on demand |
 |---|---|---|
@@ -54,18 +54,18 @@ After a target is met, offer a modest increase for the next period. For 10 sessi
 
 Weekly review shows actions and asks “What made it easier to show up?” Monthly shows achieved targets and asks “What would you keep or adjust?” Yearly shows active months and asks “Which habit do you want to carry forward?” Ground counts in entries. An empty period shows “No entries recorded” and an invitation to start again. Save one editable reflection per period. Notes are optional.
 
-Free includes manual tracking, name matching, systems, reminders, streaks and all reviews. AI accelerates entry, habit design and grouping. Start one seven-day entitlement at first sign-up without a card. At expiry return to free. Explicit purchase activates Pro. Preserve history and drafts. Carry forward the existing South African R49/month price as the launch candidate. Replace the previous free capture cap with unlimited manual logging and meter AI separately.
+Free includes manual tracking, systems, reminders, streaks and reviews. All signed-in accounts can use AI for entry, habit design and grouping. Explicit purchase activates Pro, including AI coaching recaps. Preserve history, drafts and verified paid-through dates. Carry forward the existing South African R49/month price as the launch candidate.
 
-Proposed reflection rewards: free members earn 1, 2 or 3 AI days for weekly, monthly or yearly reviews respectively. Extend existing trial or earned access. Subscribers unlock a personal coaching recap with one pattern from their entries and one editable experiment. Reopening a review or retrying a request cannot grant another reward.
+Subscribers unlock a personal coaching recap with one pattern from their entries and one editable experiment. Reopening a review or retrying a request cannot grant another reward. A replacement reward for free reviews is still open for product selection.
 
 ## Rebuild and release checks
 
 Use the account time zone, initially suggested from the device. An editable date field defaults to Today on manual forms. Clarify ambiguous dates in prose. Preserve the local date of older activities when someone travels. A target begins on confirmation. Show progress immediately and allow a partial first period to earn an achievement. Changes of cadence start a new streak series at the next agreed boundary. Previously earned achievements remain visible.
 
-When a trial expires during review, allow the user to save the already prepared proposal. Further AI requests require active access. For existing free accounts, a separate one-time introductory offer at rollout is a proposal requiring a launch decision. Paid members retain their verified paid-through dates. Determine the reflection benefit once at first save and show the new expiry or coaching recap on the receipt.
+Save prepared proposals independently of AI availability. Paid members retain their verified paid-through dates. Determine the reflection benefit once at first save.
 
 1. Preserve existing journal records, habit identifiers, memberships and paid-through dates. Ask legacy users to choose missing targets at next use. Start scoring after confirmation.
 2. Ship the manual loop first. Test create-and-log, intent-only creation, ambiguous matches, quick completion and undo. Proposed gate: four of five new users save a first entry unaided in a minute and find Done on their second visit.
-3. Enforce AI entitlements server-side. Test trial expiry, earned days, paid cancellation and AI failure during capture. Manual entry remains available throughout.
+3. Verify free AI capture, Pro recap access, paid cancellation and AI failure during capture. Manual entry remains available throughout.
 4. Exercise single and bulk add, remove and transfer across populated systems. Simulate a failed move and verify no partial reassignment. Decline an AI system and verify memberships.
 5. Verify month boundaries, late entries, reminder retries, target changes and each review frequency against the underlying entries. Confirm exactly one grant per eligible event.

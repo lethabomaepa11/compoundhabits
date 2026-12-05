@@ -4,6 +4,7 @@ import select_habit_systems from './sql/postgres-confirmation/select_habit_syste
 import select_habits from './sql/postgres-confirmation/select_habits.sql?raw';
 import insert_habit_systems from './sql/postgres-confirmation/insert_habit_systems.sql?raw';
 import insert_habits from './sql/postgres-confirmation/insert_habits.sql?raw';
+import selectSetbackPattern from './sql/postgres-confirmation/select_setback_pattern.sql?raw';
 import insert_activities from './sql/postgres-confirmation/insert_activities.sql?raw';
 import update_entries from './sql/postgres-confirmation/update_entries.sql?raw';
 import type { Pool, PoolClient } from 'pg';
@@ -76,18 +77,25 @@ class PostgresReviewedEntries implements ReviewedEntryRepository {
 		habitId: string,
 		date: string,
 		quantity: number | null,
-		unit: string | null
+		unit: string | null,
+		outcome: 'completed' | 'missed' = 'completed'
 	) {
-		const result = await this.db.query(insert_activities, [
+		const result = await this.db.query<Record<string, unknown>>(insert_activities, [
 			this.ownerId,
 			habitId,
 			entryId,
 			text,
 			date,
 			quantity,
-			unit
+			unit,
+			outcome
 		]);
-		return result.rows[0];
+		if (outcome !== 'missed') return result.rows[0];
+		const { rows } = await this.db.query<{ needs_reflection: boolean }>(selectSetbackPattern, [
+			this.ownerId,
+			habitId
+		]);
+		return { ...result.rows[0], needs_reflection: rows[0].needs_reflection };
 	}
 
 	async complete(entryId: string, result: ConfirmationResult) {

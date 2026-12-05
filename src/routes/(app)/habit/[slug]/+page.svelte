@@ -1,4 +1,6 @@
 <script lang="ts">
+	import ActionDialog from '#lib/components/custom/ActionDialog.svelte';
+	import SetbackReflection from '#lib/components/custom/SetbackReflection.svelte';
 	import { resolve } from '$app/paths';
 	import { ArrowLeft, Check, Sprout, ArrowUpRight } from '@lucide/svelte';
 	import ManualTracking from '#lib/components/custom/ManualTracking.svelte';
@@ -26,14 +28,29 @@
 			</p>
 		</div>
 	</div>
-	<DetailsForm label="Edit habit" name={data.habit.name} description={data.habit.description} feedback={form} />
+	<DetailsForm
+		label="Edit habit"
+		name={data.habit.name}
+		description={data.habit.description}
+		feedback={form}
+	/>
 	<div class="dashboard-grid">
 		<div class="main-column">
+			{#if state.needsReflection}
+				<SetbackReflection habitName={data.habit.name} ai />
+			{/if}
 			<ReminderSettings
 				habitId={data.habit.id}
 				reminder={data.reminders.find((reminder) => reminder.habit_id === data.habit.id)}
 			/>
-			<ManualTracking habits={data.habits} fixedHabit={data.habit.id} reminders={data.reminders} targets={data.targets} />
+			<ActionDialog title="Log completion">
+				<ManualTracking
+					habits={data.habits}
+					fixedHabit={data.habit.id}
+					reminders={data.reminders}
+					targets={data.targets}
+				/>
+			</ActionDialog>
 			<section>
 				<div class="section-heading">
 					<h2>Your story so far <span>Recent 100 moments</span></h2>
@@ -45,6 +62,9 @@
 							<span class="habit-icon"><Check size={15} /></span>
 							<div class="journal-text">
 								<p>{activity.text}</p>
+								{#if activity.outcome === 'missed'}<span class="muted"
+										>Setback · does not count toward your target</span
+									>{/if}
 								<div class="journal-meta">
 									{#if activity.quantity !== null}<span class="journal-quantity"
 											>{activity.quantity} {activity.unit || ''}</span

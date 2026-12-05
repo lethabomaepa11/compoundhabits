@@ -8,6 +8,19 @@ concurrency:
   group: production-reminder-dispatch
   cancel-in-progress: false
 jobs:
+  qa:
+    if: github.ref == 'refs/heads/main' && vars.QA_PUSH_REMINDERS_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Deliver QA reminders
+        env:
+          CRON_SECRET: ${{ secrets.QA_CRON_SECRET }}
+        run: |
+          test -n "$CRON_SECRET"
+          curl --fail --show-error --silent --max-time 90 \
+            --header "Authorization: Bearer $CRON_SECRET" \
+            https://compoundhabits-qa.vercel.app/api/dispatch-reminders
   dispatch:
     if: github.ref == 'refs/heads/main' && vars.PUSH_REMINDERS_ENABLED == 'true'
     runs-on: ubuntu-latest

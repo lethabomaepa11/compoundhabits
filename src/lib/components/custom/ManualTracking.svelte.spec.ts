@@ -12,7 +12,8 @@ it('records one completion without text and can undo it', async () => {
 	vi.stubGlobal('fetch', send);
 	try {
 		render(ManualTracking, { habits: [{ id: 'reading', name: 'Reading' }] });
-		await page.getByRole('button', { name: 'Record Reading as done today' }).click();
+		await page.getByRole('combobox', { name: 'Habit', exact: true }).selectOptions('reading');
+		await page.getByRole('button', { name: 'Save completion' }).click();
 		await expect.element(page.getByText(/^Completion saved\./)).toBeVisible();
 		expect(send).toHaveBeenCalledTimes(1);
 		expect(JSON.parse(String(send.mock.calls[0][1].body))).toMatchObject({

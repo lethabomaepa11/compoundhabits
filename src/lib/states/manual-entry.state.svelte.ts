@@ -20,7 +20,7 @@ export type ManualTrackingProps = {
 
 export function createManualEntryState(props: () => ManualTrackingProps) {
 	const draft = $state({
-		selection: '',
+		selection: props().habits.length ? '' : '__new__',
 		name: '',
 		note: '',
 		occurrences: 3 as number | undefined,
@@ -33,7 +33,9 @@ export function createManualEntryState(props: () => ManualTrackingProps) {
 		if (!owner) return;
 		try {
 			const saved = JSON.parse(localStorage.getItem('compoundhabits:draft:' + owner) || 'null');
-			if (typeof saved?.text === 'string') draft.note = saved.text.slice(0, 2000);
+			if (typeof saved?.text === 'string' && saved.text.trim()) {
+				draft.note = saved.text.slice(0, 2000);
+			}
 		} catch {
 			// Manual entry also works when browser storage is unavailable.
 		}
@@ -78,7 +80,8 @@ export function createManualEntryState(props: () => ManualTrackingProps) {
 			page = Math.floor(matching.findIndex((habit) => habit.id === draft.selection) / pageSize);
 		draft.name = key && exact.length === 0 ? value : '';
 	}
-	const habitId = $derived(fixedHabit || draft.selection);
+	const creatingHabit = $derived(!fixedHabit && draft.selection === '__new__');
+	const habitId = $derived(fixedHabit || (creatingHabit ? '' : draft.selection));
 	let requestId = $state('');
 	let completionKey = $state('');
 	const currentTarget = $derived(targets.find((target) => target.habit_id === fixedHabit));
@@ -233,7 +236,7 @@ export function createManualEntryState(props: () => ManualTrackingProps) {
 						item.due &&
 						(!target || target.completed < target.occurrences)
 				);
-				return { habit, target, due, label: 'Record ' + habit.name + ' as done today' };
+				return { habit, target, due };
 			}
 		)
 	);
@@ -243,7 +246,10 @@ export function createManualEntryState(props: () => ManualTrackingProps) {
 	}
 	function submit(event: SubmitEvent) {
 		event.preventDefault();
-		void send('record');
+		const date = dateKey(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone);
+		const due =
+			(!draft.date || draft.date === date) && rows.find((row) => row.habit.id === habitId)?.due;
+		void send('record', undefined, due ? due.scheduled_on : undefined);
 	}
 	function addAnother() {
 		feedback.saved = '';
@@ -285,6 +291,9 @@ export function createManualEntryState(props: () => ManualTrackingProps) {
 			page = Math.max(0, Math.min(lastPage, currentPage + change));
 			draft.selection = '';
 		},
+		get creatingHabit() {
+			return creatingHabit;
+		},
 		get habitId() {
 			return habitId;
 		},
@@ -307,7 +316,7 @@ export function createManualEntryState(props: () => ManualTrackingProps) {
 			return !feedback.busy && !!draft.name.trim() && !!draft.occurrences;
 		},
 		get canRecord() {
-			return !feedback.busy && !feedback.saved;
+			return !feedback.busy && !feedback.saved && (!!habitId || creatingHabit);
 		}
 	};
 }

@@ -21,9 +21,11 @@ const email = `smoke-${randomUUID()}@example.com`;
 
 beforeAll(async () => {
 	if (!live) return;
-	Object.assign(process.env, parseEnv(readFileSync('.env', 'utf8')));
+	Object.assign(process.env, parseEnv(readFileSync(process.env.LIVE_ENV_FILE ?? '.env', 'utf8')));
 	// Refuse to run against a different application's database.
-	if (new URL(process.env.DATABASE_URL!).pathname !== '/compoundhabits')
+	if (
+		!['/compoundhabits', '/compoundhabits_qa'].includes(new URL(process.env.DATABASE_URL!).pathname)
+	)
 		throw new Error('Use a CompoundHabits database for live tests');
 	for (const address of [email, `smoke-${randomUUID()}@example.com`]) {
 		const result = await getAuth().api.signUpEmail({
@@ -120,9 +122,10 @@ it.runIf(live)(
 		expect(answer.text).toContain('Yesterday');
 		const retry = await preview(event('/api/process-flow', body, other));
 		expect((await retry.json()).entryId).toBe(answer.entryId);
-		await expect(
-			preview(event('/api/process-flow', { ...body, requestId: randomUUID() }, other))
-		).rejects.toMatchObject({ status: 409 });
+		const resumed = await preview(
+			event('/api/process-flow', { ...body, requestId: randomUUID() }, other)
+		);
+		expect(await resumed.json()).toMatchObject({ entryId: answer.entryId, resumed: true });
 		await expect(
 			preview(event('/api/process-flow', { ...body, text: 'Today' }, other))
 		).rejects.toMatchObject({ status: 409 });

@@ -22,6 +22,9 @@
 				<span class="habit-icon"><Check size={15} /></span>
 				<div class="journal-text">
 					<p>{activity.text}</p>
+					{#if activity.outcome === 'missed'}<span class="muted"
+							>Setback · does not count toward your target</span
+						>{/if}
 					<div class="journal-meta">
 						<a href={resolve('/(app)/habit/[slug]', { slug: activity.habit_id })}
 							>{activity.habit_name}</a

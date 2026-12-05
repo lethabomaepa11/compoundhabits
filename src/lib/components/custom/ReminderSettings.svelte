@@ -1,12 +1,12 @@
 <script lang="ts">
+	import ActionDialog from './ActionDialog.svelte';
 	import type { HabitReminder } from '#lib/server/modules/habits/infrastructure/postgres-reminders.js';
 	import { createReminderSettingsState } from '#lib/states/reminder-settings.state.svelte.js';
 	let { reminder, habitId }: { reminder?: HabitReminder; habitId: string } = $props();
 	const state = createReminderSettingsState(() => ({ reminder, habitId }));
 </script>
 
-<details class="panel">
-	<summary>Reminder {reminder ? '· ' + reminder.time : ''}</summary>
+<ActionDialog title="Habit reminders">
 	<label class="form-field">Time <input type="time" bind:value={state.time} /></label>
 	<fieldset>
 		<legend>Days</legend>
@@ -37,4 +37,4 @@
 		>
 	{/if}
 	<p role="status">{state.message}</p>
-</details>
+</ActionDialog>

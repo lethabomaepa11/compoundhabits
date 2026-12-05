@@ -40,13 +40,34 @@ export class PreviewError extends Error {
 	}
 }
 
-const answeredMessage = 'This question already has a reply. Continue your latest entry.';
-
 export class PreviewEntry {
 	constructor(
 		private readonly repository: PreviewRepository,
 		private readonly dependencies: PreviewDependencies
 	) {}
+
+	private async resumeReply(parentId: string): Promise<Preview | undefined> {
+		const { repository } = this;
+		let id = await repository.replyId(parentId);
+		if (!id) return;
+		const seen = new Set([parentId]);
+		while (id && !seen.has(id)) {
+			seen.add(id);
+			const reply = await repository.find(id);
+			if (!reply) break;
+			const next = reply.proposal.type === 'clarify' ? await repository.replyId(id) : undefined;
+			if (!next)
+				return {
+					entryId: id,
+					text: reply.text,
+					proposal: reply.proposal,
+					resumed: true,
+					...(await repository.context(reply.text))
+				};
+			id = next;
+		}
+		throw new PreviewError(409, 'Could not reopen this review. Edit your words and try again.');
+	}
 
 	async execute(input: PreviewInput): Promise<Preview> {
 		const { repository, dependencies } = this;
@@ -57,10 +78,13 @@ export class PreviewEntry {
 			if (!parent) throw new PreviewError(404, 'That conversation could not be found.');
 			if (parent.status !== 'pending' || parent.proposal.type !== 'clarify')
 				throw new PreviewError(409, 'This entry is already ready for review.');
-			const replyId = await repository.replyId(input.replyTo);
-			if (replyId && replyId !== input.requestId) throw new PreviewError(409, answeredMessage);
 			text = parent.text + '\n\nClarification: ' + input.text;
 			question = parent.proposal.message;
+			const existing = await repository.find(input.requestId);
+			if (existing && existing.text !== text)
+				throw new PreviewError(409, 'This request ID was already used for different text.');
+			const resumed = await this.resumeReply(input.replyTo);
+			if (resumed) return resumed;
 			if (text.length > 2000)
 				throw new PreviewError(
 					400,
@@ -99,11 +123,12 @@ export class PreviewEntry {
 			);
 		}
 		const stored = await repository.store(input, text, proposal);
+		if (stored.kind === 'answered' && input.replyTo) {
+			const resumed = await this.resumeReply(input.replyTo);
+			if (resumed) return resumed;
+		}
 		if (stored.kind !== 'stored')
-			throw new PreviewError(
-				409,
-				stored.kind === 'answered' ? answeredMessage : 'Please retry with a new request ID.'
-			);
+			throw new PreviewError(409, 'Please retry with a new request ID.');
 		return { entryId: input.requestId, text, proposal: stored.proposal, ...context };
 	}
 }

@@ -11,6 +11,7 @@ export type Confirmation = {
 	habitId?: string;
 	newHabitName?: string;
 	target?: InitialTarget;
+	outcome?: 'completed' | 'missed';
 };
 export type ConfirmationResult = {
 	type: Exclude<Proposal['type'], 'clarify'>;
@@ -40,7 +41,8 @@ export interface ReviewedEntryRepository {
 		habitId: string,
 		date: string,
 		quantity: number | null,
-		unit: string | null
+		unit: string | null,
+		outcome?: 'completed' | 'missed'
 	): Promise<unknown>;
 	complete(entryId: string, result: ConfirmationResult): Promise<void>;
 }
@@ -126,7 +128,8 @@ export class ConfirmEntry {
 							habitId,
 							proposal.occurredOn,
 							proposal.quantity,
-							proposal.unit
+							proposal.unit,
+							input.outcome ?? proposal.outcome
 						)
 					};
 					break;

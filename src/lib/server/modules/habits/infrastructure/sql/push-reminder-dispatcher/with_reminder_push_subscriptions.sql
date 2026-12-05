@@ -12,7 +12,7 @@ WITH pending AS (
 			WHERE extract(isodow FROM c.local_today)=ANY(r.weekdays) AND o.closed_at IS NULL
 			  AND (t.occurrences IS NULL OR t.occurrences > (
 				SELECT count(*) FROM activities WHERE user_id=r.user_id AND habit_id=r.habit_id
-					AND reversed_at IS NULL AND occurred_on<=c.local_today::date
+					AND reversed_at IS NULL AND outcome = 'completed' AND occurred_on<=c.local_today::date
 					AND occurred_on>=greatest(t.effective_on,date_trunc(t.frequency,c.local_today)::date)
 			  ))
 		), candidates AS (
