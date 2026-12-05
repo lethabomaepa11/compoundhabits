@@ -16,6 +16,7 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 		outcome: 'completed' as 'completed' | 'missed',
 		inputText: '',
 		reflectionText: '',
+		reflectionId: '',
 		reflectionItems: [] as PendingItem[],
 		reflectionSavedCount: 0,
 		autoMode: false,
@@ -31,6 +32,7 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 		requestId: '',
 		message: '',
 		batchStatus: '',
+		saveFailed: false,
 		online: true,
 		hydrated: false,
 		draftSaved: false,
@@ -67,6 +69,10 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 				model.replyRequestId = typeof draft.replyRequestId === 'string' ? draft.replyRequestId : '';
 				if (Array.isArray(draft.reflectionItems)) {
 					model.reflectionText = model.inputText;
+					model.reflectionId =
+						typeof draft.reflectionId === 'string' && draft.reflectionId
+							? draft.reflectionId
+							: crypto.randomUUID();
 					model.reflectionItems = draft.reflectionItems
 						.filter(
 							(item: PendingItem) =>
@@ -108,6 +114,7 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 						reply: model.reflectionItems.length ? '' : model.replyText,
 						replyRequestId: model.reflectionItems.length ? '' : model.replyRequestId,
 						reflectionItems: model.reflectionItems,
+						reflectionId: model.reflectionId,
 						reflectionSavedCount: model.reflectionSavedCount
 					})
 				);
@@ -121,6 +128,7 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 	$effect(persistDraft);
 
 	function resetPreview() {
+		model.saveFailed = false;
 		target.occurrences = 1;
 		target.frequency = 'week';
 		model.replyText = '';
@@ -219,6 +227,7 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 				throw new Error(data.message || 'Could not read your entry. Please try again.');
 			if (paragraph) {
 				model.reflectionText = model.inputText;
+				model.reflectionId = model.requestId;
 				model.reflectionItems = data.items.map((item: ReflectionItem) => ({
 					...item,
 					requestId: crypto.randomUUID()
@@ -248,6 +257,7 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 	async function save(automatic = false) {
 		if (!model.preview || model.busy || !model.online) return;
 		model.busy = true;
+		model.saveFailed = false;
 		model.message = '';
 		try {
 			const response = await fetch('/api/activity', {
@@ -311,6 +321,7 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 			}
 			return true;
 		} catch (error) {
+			model.saveFailed = true;
 			model.message =
 				error instanceof Error
 					? error.message
@@ -425,6 +436,12 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 
 	return {
 		target,
+		get reflectionId() {
+			return model.reflectionId;
+		},
+		get saveFailed() {
+			return model.saveFailed;
+		},
 		planSaved(requestId: string) {
 			model.reflectionItems = model.reflectionItems.filter((item) => item.requestId !== requestId);
 			model.reflectionSavedCount++;

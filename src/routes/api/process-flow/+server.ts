@@ -10,6 +10,7 @@ import {
 import { PostgresPreviewRepository } from '#lib/server/modules/habits/infrastructure/postgres-preview.js';
 import { ZodError } from 'zod';
 import { reserveCapture } from '#lib/server/billing.js';
+import { recordMilestone } from '#lib/server/product-insights.js';
 
 function reportInterpretationError(cause: unknown) {
 	// Log diagnostic codes only; never log credentials, the user's entry or model content.
@@ -29,6 +30,7 @@ export const POST: RequestHandler = async (event) => {
 	const user = requireUser(event);
 	requireSameOrigin(event);
 	const input = await readBody(event.request, inputSchema);
+	if (!input.replyTo) await recordMilestone(user.id, 'capture_submitted');
 	const preview = new PreviewEntry(new PostgresPreviewRepository(getDB(), user.id), {
 		authorize: async () => {},
 		interpret,
