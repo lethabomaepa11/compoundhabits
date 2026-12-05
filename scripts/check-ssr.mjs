@@ -7,7 +7,7 @@ import { Server } from '../.svelte-kit/output/server/index.js';
 import { manifest } from '../.svelte-kit/output/server/manifest.js';
 
 // Backend integration only: requests are dispatched in memory, never to a browser or local server.
-const env = parseEnv(readFileSync('.env', 'utf8'));
+const env = parseEnv(readFileSync(process.argv[2] ?? '.env', 'utf8'));
 const server = new Server(manifest);
 await server.init({ env, read: (file) => readFileSync(`.svelte-kit/output/client/${file}`) });
 for (const path of ['/', '/login', '/signup', '/api/health']) {
@@ -25,9 +25,8 @@ for (const path of ['/', '/login', '/signup', '/api/health']) {
 }
 console.log('Production server-rendering and live database health checks passed.');
 
-assert.equal(
-	new URL(env.DATABASE_URL).pathname,
-	'/compoundhabits',
+assert.ok(
+	['/compoundhabits', '/compoundhabits_qa'].includes(new URL(env.DATABASE_URL).pathname),
 	'Use a CompoundHabits database for SSR fixtures'
 );
 const email = `ssr-${randomUUID()}@example.com`;
@@ -78,6 +77,7 @@ try {
 		`/habit/${habitId}`,
 		'/habits',
 		'/systems',
+		'/planner',
 		'/capture',
 		'/capture?mode=manual',
 		'/review',
@@ -106,7 +106,8 @@ try {
 		}
 		if (path.includes('mode=manual')) assert.ok(html.includes('id="manual-tracking"'));
 		if (path === '/review') assert.ok(html.includes('Save reflection'));
-		if (path === '/systems') assert.ok(html.includes('Create system'));
+		if (path === '/systems') assert.ok(html.includes('Organize manually'));
+		if (path === '/planner') assert.ok(html.includes('Add task'));
 		assert.equal(response.headers.get('cache-control'), 'private, no-store');
 	}
 	async function postForm(path, fields) {

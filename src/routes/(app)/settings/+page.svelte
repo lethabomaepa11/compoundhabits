@@ -12,14 +12,34 @@
 		<h2 id="app-reminders">App reminders</h2>
 		<p>Get a reminder to reflect at three times you choose, in your device’s local time.</p>
 		<form method="POST" action="?/save">
-			<label class="form-field"><input type="checkbox" name="enabled" checked={data.reminders.enabled} /> Send daily app reminders</label>
+			<label class="form-field"
+				><input type="checkbox" name="enabled" checked={data.reminders.enabled} /> Send daily app reminders</label
+			>
 			{#each periods as period, index (period)}
-				<label class="form-field">{period}<input type="time" name="time" required value={data.reminders.times[index]} /></label>
+				<label class="form-field"
+					>{period}<input
+						type="time"
+						name="time"
+						required
+						value={data.reminders.times[index]}
+					/></label
+				>
 			{/each}
 			<button class="btn small">Save reminder times</button>
 		</form>
 		{#if form?.message}<p role="status">{form.message}</p>{/if}
-		<button type="button" class="btn secondary small" disabled={push.model.busy} onclick={() => push.notifications(true)}>Enable notifications on this device</button>
+		<button
+			type="button"
+			class="btn secondary small"
+			disabled={push.model.busy}
+			onclick={() => push.notifications(true)}>Enable notifications on this device</button
+		>
+		<button
+			type="button"
+			class="btn secondary small"
+			disabled={push.model.busy}
+			onclick={() => push.notifications(false)}>Disable notifications on this device</button
+		>
 		{#if push.model.message}<p role="status">{push.model.message}</p>{/if}
 	</section>
 </main>

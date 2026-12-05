@@ -3,8 +3,9 @@ WITH due AS (
 	FROM reminder_push_subscriptions p
 	JOIN app_reminder_settings r ON r.user_id = p.user_id AND r.enabled
 	CROSS JOIN LATERAL unnest(r.times) WITH ORDINALITY AS slot(local_time, position)
+	CROSS JOIN (VALUES (0), (1)) AS day_offset(days_ago)
 	CROSS JOIN LATERAL (
-		SELECT (((now() AT TIME ZONE p.time_zone)::date + slot.local_time)
+		SELECT ((((now() AT TIME ZONE p.time_zone)::date - day_offset.days_ago) + slot.local_time)
 			AT TIME ZONE p.time_zone) AS notify_at
 	) schedule
 	LEFT JOIN app_reminder_deliveries d

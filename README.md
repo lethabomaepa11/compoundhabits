@@ -2,11 +2,11 @@
 
 Build habits and record small actions in your own words.
 
-Describe a broad area such as fitness to create a **system**, a repeated intention to create a **habit**, or something you did to log an **activity**. Review the interpretation before saving. If an activity has no clear match, choose an existing habit or name a new one without retyping the activity.
+Write what you did or reflect on several things at once. Review individual items, use **Save all**, or turn on **Auto-save**. You can create a habit and log its first activity together, and save future tasks to Planner after reviewing their dates.
 
 ## Minimal rebuild
 
-The next version centers on one daily action. Write what you did or tap Done on a habit, then see progress against your weekly or monthly target. Manual tracking is planned to stay free and ad-free. Premium AI will help design habits, interpret entries and suggest optional systems, starting with seven days of access at signup.
+The QA experience keeps Overview focused on progress and reflection. **New entry** opens natural-language capture and manual tracking. All signed-in accounts can use AI capture, habit design and system suggestions. Pro includes AI coaching recaps for saved reviews.
 
 - [Product specification](docs/minimal-rebuild/product-spec.md) covers the intended experience, rewards, reflections and AI access.
 - [Source audit and execution plan](docs/minimal-rebuild/execution-plan.md) maps existing routes, components and tables to changes, dependencies and release checks.
@@ -18,7 +18,7 @@ Feature state lives in `src/lib/states/*.state.svelte.ts`. Each view creates its
 
 ### Staging the rebuild
 
-Run `pnpm db:migrate` on the staging database before routing signed-in traffic to the new code. Migrations 006–013 retain reviewed activity links and add manual completions, targets, earned access, reflections, reminders and read functions. Type checking and server tests run with `pnpm check` and `pnpm test:server`. The embedded Postgres regression test exercises migration of an older entry, replay, ownership, target counts and undo.
+Run `pnpm db:migrate` on the staging database before routing signed-in traffic to the new code. Migrations 006–016 retain reviewed activity links and add manual completions, targets, reviews, reminders, activity outcomes and planned tasks. Type checking and server tests run with `pnpm check` and `pnpm test:server`. The embedded Postgres regression test exercises migration of an older entry, replay, ownership, target counts and undo.
 
 For device reminders, set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` and `CRON_SECRET` in the deployment. Generate a VAPID keypair with `pnpm exec web-push generate-vapid-keys` and use a contact URL or mail address for the subject. Set the matching GitHub Actions secret `CRON_SECRET` and enable the repository variable `PUSH_REMINDERS_ENABLED=true` when the deployment is ready. The reminder workflow requests dispatch every five minutes. GitHub may delay scheduled runs. Verify opt-in, delivery and notification clicks on a supported staging device before advertising device reminders.
 
@@ -28,13 +28,13 @@ For device reminders, set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJEC
 - TypeScript 6.0 (the latest compiler API supported by SvelteKit and svelte-check), ESLint 10, and Vitest 5.
 - Neon Postgres for application data, accounts, and sessions.
 - Better Auth for email/password authentication, password hashing, session cookies, and auth rate limits.
-- Groq for a single structured interpretation per entry, using `openai/gpt-oss-20b` by default.
+- Groq and optional Gemini for structured interpretation, reflection breakdown, system suggestions and coaching recaps. Configure `GEMINI_API_KEY` and `GEMINI_MODEL` to enable provider failover.
 
 No Supabase, Hugging Face, embeddings, or vector database is required. The server ranks up to 100 of the user's habits with Postgres full-text search and supplies a compact directory to Groq. The model can match synonyms within this directory; it cannot execute SQL or choose records outside it. The server validates the response schema and IDs and stores a pending proposal with the original text. Only a confirmed, server-stored proposal can write a habit, system, or activity.
 
 Saving is transactional and idempotent per entry. Ownership is checked in queries and reinforced by composite foreign keys. Exact habit and system names are unique per account, ignoring case. Uncertain matches require a user choice. Dates are interpreted in the browser's timezone and shown for review. Home metrics count actual activities and distinct activity dates; no streak is inferred from arbitrary prose. Each account is limited to 10 new interpretation attempts per minute, including failed attempts.
 
-The current context limit is 100 habits and 100 systems per interpretation. For larger accounts, matching and the selector should gain dedicated search/pagination. Multiple independent actions in one entry ask for clarification. Pending proposals have no expiry or resume screen yet. This is a new database setup; existing Supabase records are not automatically migrated.
+The current context limit is 100 habits and 100 systems per interpretation. Longer or multiline reflections can be broken down into separately reviewable items. Unfinished reviews resume on the same device. Existing Supabase records require a separate migration.
 
 ## Local setup
 

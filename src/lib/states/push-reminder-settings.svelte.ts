@@ -7,9 +7,19 @@ export function createPushReminderSettings(shared?: { busy: boolean; message: st
 		try {
 			if (!('serviceWorker' in navigator) || !('PushManager' in window))
 				throw new Error('This browser does not support push reminders.');
-			const registration = await navigator.serviceWorker.getRegistration();
+			let timer: number | undefined;
+			const registration = await Promise.race([
+				navigator.serviceWorker.ready,
+				new Promise<undefined>((resolve) => {
+					timer = window.setTimeout(resolve, 8000);
+				})
+			]).finally(() => window.clearTimeout(timer));
 			if (!registration?.active)
-				throw new Error('Open the installed app to manage push reminders.');
+				throw new Error('Notifications are still loading. Refresh the page and try again.');
+			if (enable && Notification.permission === 'denied')
+				throw new Error(
+					'Allow notifications for this site in your browser settings to receive reminders.'
+				);
 			const current = await registration.pushManager.getSubscription();
 			if (!enable) {
 				if (current) {
