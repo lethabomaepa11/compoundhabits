@@ -66,7 +66,7 @@ it.each([false, true])(
 					proposal: {
 						type: 'activity',
 						habitId: isReading ? null : habit.id,
-						name: isReading ? 'Read a book' : null,
+						name: isReading ? 'Read a book' : 'Take a short walk',
 						outcome: 'completed',
 						occurredOn: '2026-12-05',
 						confidence: 1
@@ -85,7 +85,17 @@ it.each([false, true])(
 			await page.getByRole('button', { name: autoMode ? 'Process entry' : 'Review entry' }).click();
 			if (!autoMode) {
 				await page.getByRole('button', { name: 'Review', exact: true }).first().click();
-				await page.getByRole('button', { name: 'Looks right. Save it' }).click();
+				const habitPicker = page.getByRole('combobox', { name: 'Where does this little win belong?' });
+				await habitPicker.selectOptions('__new__');
+				await expect
+					.element(page.getByRole('textbox', { name: 'What would you like to call it?' }))
+					.toHaveValue('Take a short walk');
+				await habitPicker.selectOptions(habit.id);
+				await page.getByRole('button', { name: 'Save and review next item' }).click();
+				await expect
+					.element(page.getByRole('textbox', { name: 'What would you like to call it?' }))
+					.toHaveValue('Read a book');
+				await page.getByRole('button', { name: 'Back to reflection' }).click();
 				await expect.element(page.getByText('1 saved · 2 remaining')).toBeVisible();
 				await view.unmount();
 				await render(Capture, { userId });

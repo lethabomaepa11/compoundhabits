@@ -131,7 +131,7 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 	}
 
 	function selectProposedHabit(proposal: Preview['proposal']) {
-		const suggestedName = proposal.type === 'activity' && !proposal.habitId ? proposal.name : null;
+		const suggestedName = proposal.type === 'activity' ? proposal.name : null;
 		model.selectedHabit = proposal.habitId || (suggestedName ? '__new__' : '');
 		model.newHabitName = suggestedName ?? '';
 	}
@@ -328,6 +328,17 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 		await submit();
 	}
 
+	async function saveAndReviewNext() {
+		const index = model.reviewingItem;
+		if (index < 0 || !(await save())) return;
+		const next = model.reflectionItems.findIndex(
+			(item, position) => position >= index && item.kind !== 'plan'
+		);
+		const first =
+			next >= 0 ? next : model.reflectionItems.findIndex((item) => item.kind !== 'plan');
+		if (first >= 0) await reviewItem(first);
+	}
+
 	function returnToReflection() {
 		model.reviewingItem = -1;
 		model.inputText = model.reflectionItems.length ? model.reflectionText : '';
@@ -414,6 +425,15 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 	return {
 		target,
 		saveAll,
+		saveAndReviewNext,
+		get hasNextReview() {
+			return (
+				model.reviewingItem >= 0 &&
+				model.reflectionItems.some(
+					(item, index) => index !== model.reviewingItem && item.kind !== 'plan'
+				)
+			);
+		},
 		cancelDraft,
 		skipItem,
 		get batchStatus() {
@@ -524,6 +544,17 @@ export function createCaptureState(props: () => { userId: string; expanded: bool
 		},
 		set selectedHabit(value: typeof model.selectedHabit) {
 			model.selectedHabit = value;
+			if (value === '__new__' && !model.newHabitName.trim()) {
+				model.newHabitName = (
+					model.preview?.proposal.name ||
+					model.inputText
+						.replace(/^On \d{4}-\d{2}-\d{2}:\s*/i, '')
+						.replace(/^(?:today[, ]+)?I\s+/i, '')
+						.replace(/[.!?]+$/, '')
+				)
+					.trim()
+					.slice(0, 120);
+			}
 		},
 		get newHabitName() {
 			return model.newHabitName;

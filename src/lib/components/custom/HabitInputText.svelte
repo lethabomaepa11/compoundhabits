@@ -12,6 +12,14 @@
 	};
 	const capture = createCaptureState(() => ({ userId, expanded }));
 	let confirmingCancel = $state(false);
+	const canSave = $derived(
+		!capture.busy &&
+			capture.online &&
+			capture.validTarget &&
+			(capture.preview?.proposal.type !== 'activity' ||
+				(!!capture.selectedHabit &&
+					(capture.selectedHabit !== '__new__' || !!capture.newHabitName.trim())))
+	);
 </script>
 
 <section id="capture" aria-label="Add an entry" aria-busy={capture.busy} class:expanded>
@@ -180,16 +188,19 @@
 						disabled={capture.busy}><Pencil size={12} />Edit your words</button
 					>{#if capture.preview.proposal.type !== 'clarify'}<button
 							class="btn small"
+							class:secondary={capture.hasNextReview}
 							onclick={() => capture.save()}
-							disabled={capture.busy ||
-								!capture.online ||
-								!capture.validTarget ||
-								(capture.preview.proposal.type === 'activity' &&
-									(!capture.selectedHabit ||
-										(capture.selectedHabit === '__new__' && !capture.newHabitName.trim())))}
+							disabled={!canSave}
 							>{#if capture.busy}<LoaderCircle size={13} class="spinner" />Saving your moment…{:else}Looks
 								right. Save it <Check size={14} />{/if}</button
-						>{/if}
+						>{#if capture.hasNextReview}
+							<button
+								type="button"
+								class="btn small"
+								disabled={!canSave}
+								onclick={capture.saveAndReviewNext}>Save and review next item</button
+							>
+						{/if}{/if}
 				</div>
 			{:else if capture.reflectionItems.length && capture.reviewingItem < 0}
 				<section class="capture-preview" aria-label="Reflection breakdown">
